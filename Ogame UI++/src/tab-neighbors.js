@@ -67,14 +67,16 @@ var fn = function () {
         }) + '" style="white-space:nowrap" data-value="' + neighbour.militaryScore + '"><a href="?page=highscore&searchRelId=' + neighbour.id + '&category=1&type=3">' + window.uipp_scoreHumanReadable(neighbour.militaryScore) + ' (' + window.uipp_scoreHumanReadable(neighbour.ships ? neighbour.ships : '0') + ')</a></td>';
         td += '<td class="tooltip js_hideTipOnMobile" title="' + neighbour.name + '"><span class="' + (playerName === neighbour.name ? 'enhancement' : '') + '">' + neighbour.name + '</span></td>';
         td += '<td width="100%"><input value="' + (window.config && window.config.planetNotes && window.config.planetNotes[neighbour.coords[0] + ':' + neighbour.coords[1] + ':' + neighbour.coords[2]] ? window.config.planetNotes[neighbour.coords[0] + ':' + neighbour.coords[1] + ':' + neighbour.coords[2]] : '') + '" onkeyup="_editNote(' + neighbour.coords[0] + ',' + neighbour.coords[1] + ',' + neighbour.coords[2] + ',this.value);return false;" style="width:96.5%;" type="text"/></td>';
-        td += '<td> <a espionage" href="javascript:void(0);" onclick="_spy(' + neighbour.coords[0] + ',' + neighbour.coords[1] + ',' + neighbour.coords[2] + ');return false;"><span class="icon icon_eye"></span></a>&nbsp;<a href="javascript:void(0);" onclick="_toggleIgnorePlanet(' + neighbour.coords[0] + ',' + neighbour.coords[1] + ',' + neighbour.coords[2] + ')"><span class="icon icon_against"></span></a>&nbsp; <a href="?page=fleet1&galaxy=' + neighbour.coords[0] + '&system=' + neighbour.coords[1] + '&position=' + neighbour.coords[2] + '&type=1&mission=1" onclick="$(this).find(\'.icon\').removeClass(\'icon_fastforward\').addClass(\'icon_checkmark\');" target="_blank"><span class="icon icon_fastforward"></span></a> </td>';
+        td += '<td>' +
+          '<a href="javascript:void(0);" onclick="_toggleIgnorePlanet(' + neighbour.coords[0] + ',' + neighbour.coords[1] + ',' + neighbour.coords[2] + ')"><span class="icon icon_against"></span></a>&nbsp;' +
+          '<a href="?page=fleet1&galaxy=' + neighbour.coords[0] + '&system=' + neighbour.coords[1] + '&position=' + neighbour.coords[2] + '&type=1&mission=1" ' +
+          'onclick="$(this).find(\'.icon\').removeClass(\'icon_fastforward\').addClass(\'icon_checkmark\');" ' +
+          'target="_blank"><span class="icon icon_fastforward"></span></a></td>';
 
         tr += td + '</tr>';
         if (window.config && window.config.ignoredPlanets && window.config.ignoredPlanets[neighbour.coords[0] + ':' + neighbour.coords[1] + ':' + neighbour.coords[2]]) {
           tr = $(tr).addClass('ignore').wrapAll('<div>').parent().html();
         }
-
-        // note : we could use sendShips(mission, galaxy, system, position, type, shipCount)
 
         tbody += tr;
       });

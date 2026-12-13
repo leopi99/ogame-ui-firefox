@@ -107,7 +107,11 @@ var fn = function () {
         }) + '" style="white-space: nowrap"><a href="?page=highscore&searchRelId=' + idle.id + '&category=1&type=3">' + window.uipp_scoreHumanReadable(idle.militaryScore) + ' (' + window.uipp_scoreHumanReadable(idle.ships ? idle.ships : '0') + ')</a></td>';
         td += '<td class="tooltip js_hideTipOnMobile" title="' + idle.name + '">' + idle.name + '</td>';
         td += '<td style="width: 260px"><input value="' + (window.config && window.config.planetNotes && window.config.planetNotes[idle.coords[0] + ':' + idle.coords[1] + ':' + idle.coords[2]] ? window.config.planetNotes[idle.coords[0] + ':' + idle.coords[1] + ':' + idle.coords[2]] : '') + '" onkeyup="_editNote(' + idle.coords[0] + ',' + idle.coords[1] + ',' + idle.coords[2] + ',this.value);return false;" style="width:96.5%;" type="text"/></td>';
-        td += '<td><a class="tooltip js_hideTipOnMobile espionage" title="" href="javascript:void(0);" onclick="_spy(' + idle.coords[0] + ',' + idle.coords[1] + ',' + idle.coords[2] + ');return false;"><span class="icon icon_eye"></span></a>&nbsp;<a href="javascript:void(0);" onclick="_toggleIgnorePlanet(' + idle.coords[0] + ',' + idle.coords[1] + ',' + idle.coords[2] + ')"><span class="icon icon_against"></span></a>&nbsp;<a href="?page=fleet1&galaxy=' + idle.coords[0] + '&system=' + idle.coords[1] + '&position=' + idle.coords[2] + '&type=1&mission=1" onclick="$(this).find(\'.icon\').removeClass(\'icon_fastforward\').addClass(\'icon_checkmark\');uipp_analytics(\'uipp-attack-idle\', 1);" target="_blank"><span class="icon icon_fastforward"></span></a></td>';
+        td += '<td>' +
+          '<a href="javascript:void(0);" onclick="_toggleIgnorePlanet(' + idle.coords[0] + ',' + idle.coords[1] + ',' + idle.coords[2] + ')"><span class="icon icon_against"></span></a>&nbsp;' +
+          '<a href="?page=fleet1&galaxy=' + idle.coords[0] + '&system=' + idle.coords[1] + '&position=' + idle.coords[2] + '&type=1&mission=1" ' +
+          'onclick="$(this).find(\'.icon\').removeClass(\'icon_fastforward\').addClass(\'icon_checkmark\');uipp_analytics(\'uipp-attack-idle\', 1);" ' +
+          'target="_blank"><span class="icon icon_fastforward"></span></a></td>';
         tr += td + '</tr>';
         if (window.config && window.config.ignoredPlanets && window.config.ignoredPlanets[idle.coords[0] + ':' + idle.coords[1] + ':' + idle.coords[2]]) {
           tr = $(tr).addClass('ignore').wrapAll('<div>').parent().html();

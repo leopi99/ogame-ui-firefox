@@ -29,7 +29,6 @@
             ],
             "js":[
                 "src/utils/edit-note.js",
-                "src/utils/send-spy-probes.js",
                 "src/utils/toggle-ignore-planet.js",
                 "src/utils/formatter-number.js",
                 "src/utils/formatter-time.js",
