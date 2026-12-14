@@ -48,12 +48,14 @@ var fn = function () {
         return planetOrder.indexOf(a.coords.join(':')) > planetOrder.indexOf(b.coords.join(':')) ? 1 : -1;
       });
 
-      $wrapper.append($('<section class="uipp-production-status" data-uipp-production></section>')
+      var features = window.config.features;
+      var playerId = $('[name=ogame-player-id]').attr('content');
+      var hasHistory = features.charts && window.config.players[playerId] &&
+        window._getPlayerScoreTrend(playerId, 'g', 2).hasEnoughHistory;
+      var views = createDashboard($wrapper, features, hasHistory);
+      views.overview.append($('<section class="uipp-production-status" data-uipp-production></section>')
         .attr('lang', window._getUippLanguage()));
-
-      if (window.config.features.nextbuilds) {
-        $wrapper.append(window.uipp_upgradePlannerView.render(myPlanets));
-      }
+      if (features.nextbuilds) views.planner.append(window.uipp_upgradePlannerView.render(myPlanets));
 
       var planetStatsHtml = '';
       var rentabilityTimes = [];
@@ -87,7 +89,7 @@ var fn = function () {
           var planetFullIn = 0;
           var planetRemainingStorage = planet.resources[resource].max - currentRealtimePlanetResources[resource];
           if (planetRemainingStorage > 0) {
-            planetFullIn = planetRemainingStorage / planet.resources[resource].prod;
+            planetFullIn = planet.resources[resource].prod > 0 ? planetRemainingStorage / planet.resources[resource].prod : Infinity;
           }
 
           fullIn[resource].push({
@@ -123,12 +125,12 @@ var fn = function () {
         }
         planetStatsHtml += [
           '<tr>',
-          '<td style="max-width: 80px; overflow: hidden; text-overflow: ellipsis;">',
+          '<th scope="row" class="uipp-stats-planet-name">',
           '<a href="' + window._escapeUippHtml(href) + '">',
           '<span class="uipp-stats-planet-name">' + window._escapeUippHtml(planet.name) + '</span><br>',
           '<span style="vertical-align: -1px; opacity: .7;" class="uipp-stats-planet-coords" temp="' + planet.averageTemp + '">[' + planet.coords.join(':') + ']</span>',
           '</a>',
-          '</td>',
+          '</th>',
           ['metal', 'crystal', 'deuterium'].map(function (resource) {
             var costs = window.uipp_getCost(resource, planet.resources[resource].level);
             var tooltip = [
@@ -181,95 +183,24 @@ var fn = function () {
             }
             globalStats.current[resource] += moonResource;
 
-            var minePoints = 0;
-            for (var i = 0; i < planet.resources[resource].level; i++) {
-              var levelCost = window.uipp_getCost(resource, i);
-              minePoints += levelCost[0];
-              minePoints += levelCost[1];
-            }
-            minePoints = Math.floor(minePoints / 1000);
-
             return [
-              '<td id="stat-' + planet.coords.join('-') + '-' + resource + '"',
-              ' onclick="uipp_toggleSelect(this, \'' + resource + '\', ' + (currentRealtimePlanetResources[resource] + moonResource) + ', ' + planet.resources[resource].prod + ')"',
-              ' style="cursor:pointer;user-select:none;">',
-              '<div class="tooltip shadowed" style="position: relative; font-size: 20px; line-height: 32px; float: left; width: 48px; height: 32px; background-image:url(' + window.uipp_images.resources[resource] + '); outline: ' + outline + '" title="' + tooltip + '">',
-              planet.resources[resource].level,
+              '<td>',
+              resourceButton(resource, currentRealtimePlanetResources[resource] + moonResource, planet.resources[resource].prod, planet.name),
+              '<span class="uipp-stats-mine tooltip" style="outline:' + outline + '" title="' + tooltip + '">',
+              window._translate('STATS_MINE_LEVEL', { level: planet.resources[resource].level, noBold: true }),
               inprog ? '<span class="icon12px icon_wrench" style="position:absolute;bottom:-3px;right:0;"></span>' : '',
-              '</div>',
-              '<div style="float:left; width: 95px; text-align: left; padding-left: 1em; font-size: 10px; line-height: 1em">',
-              '<div class="uipp-current-resources" points="' + window._num(minePoints) + '">' + window._num(currentRealtimePlanetResources[resource], planet.resources[resource].prod, planet.resources[resource].max) + (planet.moon ? (' + <span class="overmark">' + window._num(moonResource) + '</span>') : '') + '</div>',
-              '<div><span class="undermark">+' + window._num(Math.floor(planet.resources[resource].prod * 3600)) + '</span> /' + window._translate('TIME_HOUR') + '</div>',
-              '<div><span class="undermark">+' + window._num(Math.floor(planet.resources[resource].prod * 3600 * 24)) + '</span> /' + window._translate('TIME_DAY') + '</div>',
-              '</div>',
+              '</span>',
+              '<strong class="uipp-current-resources">' + window._num(currentRealtimePlanetResources[resource], planet.resources[resource].prod, planet.resources[resource].max) +
+                (moonResource ? ' <span class="overmark">+ ' + window._num(moonResource) + '</span>' : '') + '</strong>',
+              '<span class="uipp-stats-rate">' + productionRate(planet.resources[resource].prod, 3600, 'TIME_HOUR') + '</span>',
+              '<span class="uipp-stats-rate">' + productionRate(planet.resources[resource].prod, 86400, 'TIME_DAY') + '</span>',
+              '</button>',
               '</td>'
             ].join('');
           }).join(''),
           '</tr>'
         ].join('');
       });
-
-      // selected
-      var selected = {
-        metal: { current: 0, production: 0 },
-        crystal: { current: 0, production: 0 },
-        deuterium: { current: 0, production: 0 }
-      };
-      window.uipp_toggleSelect = function (el, resource, current, production) {
-        var $el = $(el);
-        $el.toggleClass('uipp-selected');
-
-        if ($el.hasClass('uipp-selected')) {
-          selected[resource].current += current;
-          selected[resource].production += production;
-        } else {
-          selected[resource].current -= current;
-          selected[resource].production -= production;
-        }
-
-        window.uipp_refreshSelectedDisplay();
-      };
-
-      window.uipp_unselectAll = function () {
-        selected = {
-          metal: { current: 0, production: 0 },
-          crystal: { current: 0, production: 0 },
-          deuterium: { current: 0, production: 0 }
-        };
-        $('.uipp-planet-stats .uipp-selected').removeClass('uipp-selected');
-
-        window.uipp_refreshSelectedDisplay();
-      };
-
-      window.uipp_refreshSelectedDisplay = function () {
-        var $selectedWrapper = $('.uipp-selected-resources');
-        if ($selectedWrapper) {
-          $selectedWrapper.remove();
-        }
-
-        if (!selected.metal.current && !selected.crystal.current && !selected.deuterium.current) {
-          return;
-        }
-
-        $('.uipp-planet-stats').append([
-          '<tr class="uipp-selected-resources"><td style="height:5px"></td></tr>',
-          '<tr class="uipp-selected-resources uipp-selected"',
-          ' onclick="uipp_unselectAll()"',
-          ' style="cursor:pointer;user-select:none;">',
-          '<td style="max-width: 80px; overflow: hidden; text-overflow: ellipsis;">∑</td>',
-          ['metal', 'crystal', 'deuterium'].map(function (resource) {
-            return [
-              '<td>',
-              '<div class="shadowed" style="float: left; width: 48px; height: 32px; background-image:url(' + window.uipp_images.resources[resource] + ')"></div>',
-              '<div style="float:left; width: 95px; text-align: left; padding-left: 1em; font-size: 10px; line-height: 1em">',
-              '<div style="padding-top: 11px;">' + window._num(selected[resource].current, selected[resource].production) + '</div>',
-              '</div>',
-              '</td>'
-            ].join('');
-          }).join(''),
-          '</tr>'
-        ].join(''));
-      };
 
       // in flight
       var missions = [];
@@ -330,18 +261,14 @@ var fn = function () {
         globalStats.current.deuterium += inflight.deuterium;
 
         planetStatsHtml += [
-          '<tr class="resources-in-flight"><td style="height:5px"></td></tr>',
           '<tr class="resources-in-flight">',
-          '<td style="max-width: 80px; overflow: hidden; text-overflow: ellipsis;">',
-          '<span class="icon_movement" style="display: inline-block;"></span>',
-          '</td>',
+          '<th scope="row">' + window._translate('STATS_IN_FLIGHT') + '</th>',
           ['metal', 'crystal', 'deuterium'].map(function (resource) {
             return [
-              '<td onclick="uipp_toggleSelect(this, \'' + resource + '\', ' + inflight[resource] + ', 0)" style="cursor:pointer;user-select:none;">',
-              '<div class="shadowed" style="float: left; width: 48px; height: 32px; background-image:url(' + window.uipp_images.resources[resource] + ')"></div>',
-              '<div style="float:left; width: 95px; text-align: left; padding-left: 1em; font-size: 10px; line-height: 1em">',
-              '<div style="padding-top: 11px;">' + window._num(inflight[resource]) + '</div>',
-              '</div>',
+              '<td>',
+              resourceButton(resource, inflight[resource], 0, window._translate('STATS_IN_FLIGHT')),
+              '<strong>' + window._num(inflight[resource]) + '</strong>',
+              '</button>',
               '</td>'
             ].join('');
           }).join(''),
@@ -349,74 +276,28 @@ var fn = function () {
         ].join('');
       }
 
-      // storage times
-      planetStatsHtml += [
-        '<tr class="storage-time"><td style="height:5px"></td></tr>',
-        '<tr class="storage-time">',
-        '<td style="max-width: 80px; overflow: hidden; text-overflow: ellipsis;">',
-        '<div class="bar_container" style="width: 40px;display: inline-block;">',
-        '<div class="filllevel_bar filllevel_undermark" style="width: 50%;"></div>',
-        '</div>',
-        '</td>',
-        ['metal', 'crystal', 'deuterium'].map(function (resource) {
-          var fullInTop3 = fullIn[resource].sort(function (a, b) {
-            return a.time > b.time ? 1 : -1;
-          }).slice(0, 3);
-          return [
-            '<td>',
-            '<div class="shadowed" style="float: left; width: 48px; height: 32px; background-image:url(' + window.uipp_images.resources[resource] + ')">',
-            fullInTop3.map(function (fullInEntry) {
-              return '<div style="font-size:9px;line-height:11px">' + window._time(fullInEntry.time, -1) + '</div>';
-            }).join(''),
-            '</div>',
-            '<div style="float:left; width: 95px; text-align: left; padding-left: 1em; font-size: 10px; line-height: 1em">',
+      if (features.stats) {
+        views.overview.prepend(resourceSummary(globalStats));
+        var columns = ['PLAN_PLANET', 'UNIT_METAL', 'UNIT_CRYSTAL', 'UNIT_DEUTERIUM'];
+        var $table = $('<table class="uipp-table uipp-planet-stats"><thead><tr></tr></thead><tbody></tbody></table>');
+        columns.forEach(function (key) {
+          $table.find('thead tr').append($('<th scope="col">').text(window._translate(key)));
+        });
+        $table.find('tbody').append(planetStatsHtml);
 
-            fullInTop3.map(function (fullInEntry) {
-              return '<div style="font-size:9px;line-height:11px">' + window._escapeUippHtml(fullInEntry.planet.name) + '</div>';
-            }).join(''),
+        var $toolbar = $('<div class="uipp-stats-toolbar">');
+        $toolbar.append($('<h3>').text(window._translate('STATS_PLANET_RESOURCES')));
+        views.planets.append($toolbar);
+        if (myPlanets.length || inflight.metal || inflight.crystal || inflight.deuterium) {
+          views.planets.append($('<p class="uipp-stats-help">').text(window._translate('STATS_SELECT_RESOURCES')));
+          views.planets.append(selectionSummary($table));
+          views.planets.append($('<div class="uipp-stats-scroll" tabindex="0" role="region">')
+            .attr('aria-label', window._translate('STATS_PLANET_RESOURCES')).append($table));
+        } else {
+          views.planets.append($('<p class="uipp-stats-help">').text(window._translate('PLAN_NO_DATA')));
+        }
+        views.planets.append(storageDetails(fullIn, globalStats));
 
-            '</div>',
-            '</td>'
-          ].join('');
-        }).join(''),
-        '</tr>'
-      ].join('');
-
-      // global stats
-      globalStats.level.metal /= globalStats.planetCount;
-      globalStats.level.crystal /= globalStats.planetCount;
-      globalStats.level.deuterium /= globalStats.planetCount;
-
-      var productionRatio = {
-        metal: '1 / ' + Math.floor(100 * globalStats.prod.crystal / globalStats.prod.metal) / 100 + ' / ' + Math.floor(100 * globalStats.prod.deuterium / globalStats.prod.metal) / 100,
-        crystal: Math.floor(100 * globalStats.prod.metal / globalStats.prod.crystal) / 100 + ' / 1 / ' + Math.floor(100 * globalStats.prod.deuterium / globalStats.prod.crystal) / 100,
-        deuterium: Math.floor(100 * globalStats.prod.metal / globalStats.prod.deuterium) / 100 + ' / ' + Math.floor(100 * globalStats.prod.crystal / globalStats.prod.deuterium) / 100 + ' / 1'
-      };
-
-      planetStatsHtml = [
-        '<tr>',
-        '<td style="width: 80px"></td>',
-        ['metal', 'crystal', 'deuterium'].map(function (resource) {
-          return [
-            '<td>',
-            '<div class="shadowed" style="font-size: 20px; line-height: 32px; float: left; width: 48px; height: 32px; background-image:url(' + window.uipp_images.resources[resource] + ')">',
-            Math.floor(10 * globalStats.level[resource]) / 10,
-            '</div>',
-            '<div style="float:left; width: 95px; text-align: left; padding-left: 1em; font-size: 10px; line-height: 1em; padding-bottom: 3px">',
-            '<div class="uipp-current-global-resources">' + window._num(globalStats.current[resource], globalStats.prod[resource]) + '</div>',
-            '<div><span class="undermark">+' + window._num(Math.floor(globalStats.prod[resource] * 3600)) + '</span> /' + window._translate('TIME_HOUR') + '</div>',
-            '<div><span class="undermark">+' + window._num(Math.floor(globalStats.prod[resource] * 3600 * 24)) + '</span> /' + window._translate('TIME_DAY') + '</div>',
-            '<div style="font-size: 8px; padding-top: 5px;">' + productionRatio[resource] + '</div>',
-            '</div>',
-            '</td>'
-          ].join('');
-        }).join(''),
-        '</tr>',
-        '<tr><td style="height:10px"></td></tr>'
-      ].join('') + planetStatsHtml;
-
-      if (window.config.features.stats) {
-        $wrapper.append($('<table class="uipp-table uipp-planet-stats">' + planetStatsHtml + '</table>'));
         var $download = $('<button type="button" class="btn_blue uipp-download-stats">')
           .text(window._translate('STATS_DOWNLOAD'))
           .on('click', async function () {
@@ -429,21 +310,18 @@ var fn = function () {
               this.disabled = false;
             }
           });
-        $wrapper.append($download);
+        $toolbar.append($download);
       }
 
-      // score charts
-      var hasEnoughHistory = window._getPlayerScoreTrend($('[name=ogame-player-id]').attr('content'), 'g', 2).hasEnoughHistory;
-      if (hasEnoughHistory && window.config.features.charts && window.config.players[$('[name=ogame-player-id]').attr('content')]) {
-        window._appendSavedUniverseNotice($wrapper);
-        var playerId = $('[name=ogame-player-id]').attr('content');
+      if (hasHistory) {
+        window._appendSavedUniverseNotice(views.history);
         var current = window.config.players[playerId];
         var history = window.config.history[playerId];
 
-        $wrapper.append($([
-          '<div class="clearfix" style="margin-top:50px;">',
-          '<div id="chart-history" style="width:70%;height:200px;float:left;"></div>',
-          '<div id="chart-pie" style="width:30%;height:170px;float:left;margin-top:5px;position:relative;">',
+        views.history.append($([
+          '<div class="uipp-stats-charts">',
+          '<div id="chart-history"></div>',
+          '<div id="chart-pie">',
           '<span id="highscoreContent" style="font-size:11px;">',
           '<span id="economy" class="navButton" style="position:absolute;transform:scale(0.35);top:25px;left:50px;"></span>',
           '<span id="research" class="navButton" style="position:absolute;transform:scale(0.35);top:55px;left:50px;"></span>',
@@ -461,7 +339,7 @@ var fn = function () {
           '</div>',
           '</div>'
         ].join('')));
-        window._renderScoreCharts($wrapper.find('#chart-history')[0], $wrapper.find('#chart-pie')[0], history, current);
+        window._renderScoreCharts(views.history.find('#chart-history')[0], views.history.find('#chart-pie')[0], history, current);
       }
 
       var globalProdWorth = 0;
@@ -584,15 +462,18 @@ var fn = function () {
         return a < b ? 1 : -1;
       });
 
-      if (window.config.features.nextbuilds) {
+      if (features.nextbuilds && rentabilityTimes.length) {
+        var $simulation = $('<details class="uipp-stats-details">')
+          .append($('<summary>').text(window._translate('STATS_BUILD_SIMULATION')));
+        views.planner.append($simulation);
         var currentPlayer = window.config.players[$('[name=ogame-player-id]').attr('content')];
         if (currentPlayer) {
           var playerPositionAfterCompletion = playerScores.filter(function (score) {
             return score > (Number(currentPlayer.globalScore) + inprogPoints);
           }).length;
 
-          $wrapper.append($([
-            '<div style="margin-top:50px;text-align: center;;font-size: 15px;padding-bottom: 10px;">',
+          $simulation.append($([
+            '<div class="uipp-stats-legacy-heading">',
             window._translate('NEXT_MOST_RENTABLE_BUILDS'),
             '</div>',
             '<div style="text-align: center">',
@@ -677,7 +558,8 @@ var fn = function () {
           }
         });
 
-        $wrapper.append($rentabilityWrapper);
+        $simulation.append($rentabilityWrapper);
+        $simulation.append($('<div class="uipp-stats-help">').append(window._translate('RENTABILITY_EXPLAINATION')));
 
         // allow to simulate next builds
         var simulatedNextBuilds = {};
@@ -745,14 +627,183 @@ var fn = function () {
         };
       }
 
-      $wrapper.append([
-        '<div style="padding: 2em; opacity: 0.5;">',
-        window._translate('RENTABILITY_EXPLAINATION'),
-        '</div>'
-      ].join(''));
-
       window._insertHtml($wrapper);
     });
+
+    const resources = ['metal', 'crystal', 'deuterium'];
+
+    function createDashboard ($wrapper, features, hasHistory) {
+      $wrapper.addClass('uipp-stats-dashboard');
+      $wrapper.append($('<h2>').text(window._translate('MENU_STATS')));
+      const $tabs = $('<div class="uipp-stats-tabs" role="tablist">').attr('aria-label', window._translate('MENU_STATS'));
+      $wrapper.append($tabs);
+      const tabs = [];
+      const views = {};
+      function select (index, focus) {
+        tabs.forEach(({ button, panel }, position) => {
+          const active = position === index;
+          button.setAttribute('aria-selected', String(active));
+          button.tabIndex = active ? 0 : -1;
+          panel.hidden = !active;
+        });
+        if (focus) tabs[index].button.focus();
+      }
+
+      const sections = [
+        ['overview', 'STATS_TAB_OVERVIEW', true],
+        ['planets', 'STATS_TAB_PLANETS', features.stats],
+        ['planner', 'STATS_TAB_PLANNER', features.nextbuilds],
+        ['history', 'STATS_TAB_HISTORY', hasHistory]
+      ];
+      for (const [key, label, enabled] of sections) {
+        if (!enabled) continue;
+        const index = tabs.length;
+        const panelId = 'uipp-stats-' + key;
+        const tabId = panelId + '-tab';
+        const $button = $('<button type="button" role="tab">').text(window._translate(label))
+          .attr({ id: tabId, 'aria-controls': panelId });
+        const $panel = $('<section class="uipp-stats-panel" role="tabpanel">')
+          .attr({ id: panelId, 'aria-labelledby': tabId });
+        $button.on('click', () => select(index, false));
+        $button.on('keydown', event => {
+          const last = tabs.length - 1;
+          const targets = {
+            ArrowLeft: index === 0 ? last : index - 1,
+            ArrowRight: index === last ? 0 : index + 1,
+            Home: 0,
+            End: last
+          };
+          if (!Object.hasOwn(targets, event.key)) return;
+          event.preventDefault();
+          select(targets[event.key], true);
+        });
+        tabs.push({ button: $button[0], panel: $panel[0] });
+        $tabs.append($button);
+        $wrapper.append($panel);
+        views[key] = $panel;
+      }
+      if (tabs.length === 1) $tabs.hide();
+      select(0, false);
+      return views;
+    }
+
+    function resourceLabel (resource) {
+      return window._translate('UNIT_' + resource.toUpperCase());
+    }
+
+    function productionRate (production, seconds, unit) {
+      const amount = Math.floor(production * seconds);
+      if (!Number.isFinite(amount)) return '—';
+      return (amount > 0 ? '+' : '') + window._num(amount) + ' / ' + window._translate(unit);
+    }
+
+    function resourceSummary (stats) {
+      const $section = $('<section class="uipp-stats-card">');
+      $section.append($('<h3>').text(window._translate('STATS_RESOURCE_TOTALS')));
+      if (!stats.planetCount && !resources.some(resource => stats.current[resource] > 0)) {
+        return $section.append($('<p class="uipp-stats-help">').text(window._translate('PLAN_NO_DATA')));
+      }
+      const $grid = $('<div class="uipp-stats-metrics">');
+      for (const resource of resources) {
+        const $card = $('<div class="uipp-stats-metric">');
+        const $label = $('<div class="uipp-stats-resource-label">')
+          .append($('<img alt="">').attr('src', window.uipp_images.resources[resource]))
+          .append($('<span>').text(resourceLabel(resource)));
+        $card.append($label);
+        $card.append($('<strong class="uipp-current-global-resources">').append(String(window._num(stats.current[resource], stats.prod[resource]))));
+        $card.append($('<div class="uipp-stats-rate">').text(productionRate(stats.prod[resource], 3600, 'TIME_HOUR')));
+        $card.append($('<div class="uipp-stats-rate">').text(productionRate(stats.prod[resource], 86400, 'TIME_DAY')));
+        $grid.append($card);
+      }
+      return $section.append($grid);
+    }
+
+    function resourceButton (resource, current, production, place) {
+      const name = window._escapeUippHtml([place, resourceLabel(resource)].filter(Boolean).join(' · '));
+      return '<button type="button" class="uipp-stats-resource" aria-pressed="false" data-resource="' + resource +
+        '" data-current="' + current + '" data-production="' + production + '">' +
+        '<span class="uipp-stats-visually-hidden">' + name + '</span>' +
+        '<span class="uipp-stats-mobile-label" aria-hidden="true">' + window._escapeUippHtml(resourceLabel(resource)) + '</span>';
+    }
+
+    function selectionSummary ($table) {
+      const $selection = $('<section class="uipp-stats-card uipp-stats-selection" hidden>');
+      const $heading = $('<div class="uipp-stats-toolbar">')
+        .append($('<h3>').text(window._translate('STATS_SELECTION_TOTAL')));
+      const $reset = $('<button type="button" class="uipp-stats-button">').text(window._translate('STATS_CLEAR_SELECTION'));
+      const $totals = $('<dl class="uipp-stats-summary">');
+      $heading.append($reset);
+      $selection.append($heading, $totals);
+      function update () {
+        const chosen = [...$table[0].querySelectorAll('button[data-resource][aria-pressed="true"]')];
+        $selection[0].hidden = chosen.length === 0;
+        $totals.empty();
+        if (!chosen.length) return;
+        for (const resource of resources) {
+          const total = chosen.filter(button => button.dataset.resource === resource)
+            .reduce((sum, button) => ({
+              current: sum.current + Number(button.dataset.current),
+              production: sum.production + Number(button.dataset.production)
+            }), { current: 0, production: 0 });
+          $totals.append($('<div>').append($('<dt>').text(resourceLabel(resource)),
+            $('<dd>').append(String(window._num(total.current, total.production)))));
+        }
+      }
+      $table.on('click', 'button[data-resource]', function () {
+        this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true'));
+        update();
+      });
+      $reset.on('click', () => {
+        const chosen = $table[0].querySelectorAll('button[data-resource][aria-pressed="true"]');
+        for (const button of chosen) button.setAttribute('aria-pressed', 'false');
+        chosen[0]?.focus();
+        update();
+      });
+      return $selection;
+    }
+
+    function storageDetails (fullIn, stats) {
+      const $details = $('<details class="uipp-stats-details">')
+        .append($('<summary>').text(window._translate('STATS_STORAGE')));
+      const $grid = $('<div class="uipp-stats-metrics">');
+      for (const resource of resources) {
+        const $group = $('<div class="uipp-stats-metric">').append($('<h4>').text(resourceLabel(resource)));
+        const closest = fullIn[resource].filter(item => Number.isFinite(item.time))
+          .sort((a, b) => a.time - b.time).slice(0, 3);
+        const $list = $('<dl class="uipp-stats-storage-list">');
+        for (const entry of closest) {
+          $list.append($('<div>').append(
+            $('<dt>').text(entry.planet.name || '[' + entry.planet.coords.join(':') + ']'),
+            entry.time === 0 ? $('<dd>').text(window._translate('STATS_STORAGE_FULL')) :
+              $('<dd>').append(window._time(entry.time, -1))
+          ));
+        }
+        $group.append(closest.length ? $list : $('<p class="uipp-stats-help">').text('—'));
+        $grid.append($group);
+      }
+      const $mineDetails = $('<details class="uipp-stats-details">')
+        .append($('<summary>').text(window._translate('STATS_MINES_AND_RATIO')));
+      if (stats.planetCount) {
+        const $metrics = $('<div class="uipp-stats-metrics">');
+        const average = new Intl.NumberFormat(window._getUippLanguage(), { maximumFractionDigits: 1 });
+        for (const resource of resources) {
+          const base = stats.prod[resource];
+          const parts = base > 0 ? resources.map(name => Math.floor(stats.prod[name] / base * 100) / 100) : [];
+          const $metric = $('<div class="uipp-stats-metric">').append($('<h4>').text(resourceLabel(resource)));
+          $metric.append($('<p>').text(window._translate('STATS_AVERAGE_LEVEL', {
+            level: average.format(stats.level[resource] / stats.planetCount), noBold: true
+          })));
+          if (parts.length && parts.every(Number.isFinite)) {
+            $metric.append($('<p class="uipp-stats-rate">').text('M / C / D · ' + parts.join(' / ')));
+          }
+          $metrics.append($metric);
+        }
+        $mineDetails.append($metrics);
+      } else {
+        $mineDetails.append($('<p class="uipp-stats-help">').text(window._translate('PLAN_NO_DATA')));
+      }
+      return [$details.append($grid)[0], $mineDetails[0]];
+    }
 
     function _getMyLowestMineLevels () {
       var lowestMineLevels = {

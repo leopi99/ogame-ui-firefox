@@ -57,8 +57,15 @@ var fn = function () {
   }
 
   function label (plan) {
-    const code = { 1: 'METAL_MINE', 2: 'CRYSTAL_MINE', 3: 'DEUTERIUM_MINE', 122: 'PLASMA', 124: 'ASTRO' }[plan.id];
-    return (code ? t(code) : plan.name) + ' ' + plan.next;
+    return technologyName(plan.id, plan.name) + ' ' + plan.next;
+  }
+
+  function technologyName (id, name) {
+    const code = {
+      1: 'METAL_MINE', 2: 'CRYSTAL_MINE', 3: 'DEUTERIUM_MINE', 31: 'LAB', 106: 'ESPIONAGE',
+      113: 'ENERGY_TECH', 117: 'IMPULSE', 120: 'LASER', 121: 'ION', 122: 'PLASMA', 124: 'ASTRO'
+    }[id];
+    return code ? t(code) : name;
   }
 
   function element (tag, text, attributes) {
@@ -73,6 +80,15 @@ var fn = function () {
     const row = grid.createTHead().insertRow();
     for (const header of headers) row.append(element('th', t(header), { scope: 'col' }));
     return { grid, body: grid.createTBody() };
+  }
+
+  function showTable (section, grid, label) {
+    const scroll = element('div', undefined, {
+      class: 'uipp-stats-scroll', tabindex: 0, role: 'region',
+      'aria-label': window._translate('STATS_TABLE') + ' · ' + t(label)
+    });
+    scroll.append(grid);
+    section.append(scroll);
   }
 
   function control (parent, title, input) {
@@ -120,7 +136,6 @@ var fn = function () {
   }
 
   function addComparison (section, planets, getSlot) {
-    section.append(element('h4', t('COMPARE')));
     const sort = element('select');
     option(sort, 'start', t('ORDER_READY'));
     option(sort, 'payback', t('ORDER_PAYBACK'));
@@ -131,7 +146,7 @@ var fn = function () {
       control(section, 'LIFEFORM_BONUS', lifeformBonus);
     }
     const { grid, body } = table(['UPGRADE', 'COST', 'TIMING', 'PER_DAY', 'ENERGY', 'PAYBACK', 'WEEK']);
-    section.append(grid);
+    showTable(section, grid, 'COMPARE');
 
     const worth = window.uipp_getResourcesWorth();
     function renderRows () {
@@ -183,7 +198,6 @@ var fn = function () {
   }
 
   function addRoutes (section, planets, getSlot) {
-    section.append(element('h4', t('ROUTES')));
     const controls = element('div', undefined, { class: 'uipp-plan-controls' });
     section.append(controls);
     const planetSelect = element('select');
@@ -293,7 +307,7 @@ var fn = function () {
       const balances = planner.snapshot(planet.resources, now, planet.isCurrent);
       const goalStep = { ...goal, duration: durationFor(goal, goalHours), slot: getSlot(planet, goal, now) };
       const { grid, body } = table(['ROUTE', 'GOAL_START', 'GOAL_SLOT', 'GOAL_LAUNCH', 'GOAL_FINISH']);
-      output.append(grid);
+      showTable(output, grid, 'ROUTES');
       const direct = writeRoute(body, 'SAVE', balances, [goalStep], now);
       if (!mine) return;
       if (mine.gain === null || energyShortfall(mine)) {
@@ -319,6 +333,189 @@ var fn = function () {
     mineHours.addEventListener('input', renderRoutes);
     updateGoals();
     return renderRoutes;
+  }
+
+  function addGoalPath (section, planets, getSlot) {
+    const block = element('section', undefined, { 'aria-label': t('MULTISTEP') });
+    block.append(element('h4', t('MULTISTEP')));
+    const controls = element('div', undefined, { class: 'uipp-plan-controls' });
+    const planetSelect = element('select');
+    const goalSelect = element('select');
+    const level = element('input', undefined, { type: 'number', min: 1, max: planner.maxGoalLevel, step: 1, required: '' });
+    const output = element('div');
+    control(controls, 'PLANET', planetSelect);
+    control(controls, 'UPGRADE', goalSelect);
+    control(controls, 'TARGET_LEVEL', level);
+    block.append(controls, output, element('p', t('MULTISTEP_NOTE')));
+    section.append(block);
+    const key = planet => planet.coords.join(':');
+    const saved = window.config.planningGoal;
+    const initial = planets.findIndex(planet => key(planet) === saved?.planet);
+    planets.forEach((planet, index) => option(planetSelect, index, planet.name));
+    planetSelect.selectedIndex = initial >= 0 ? initial : Math.max(0, planets.findIndex(planet => planet.isCurrent));
+    planner.goalIds.forEach(id => option(goalSelect, id, technologyName(id)));
+    if (planner.goalIds.includes(saved?.id)) goalSelect.value = saved.id;
+    const manual = new Map(Object.entries(saved?.durations || {}));
+    const chosenPlanet = () => planets[Number(planetSelect.value)];
+
+    function suggestedLevel () {
+      return Math.min(planner.maxGoalLevel, (planner.knownLevel(chosenPlanet(), Number(goalSelect.value)) ?? 0) + 1);
+    }
+
+    function save () {
+      if (!level.validity.valid) return;
+      window.config.planningGoal = {
+        planet: key(chosenPlanet()), id: Number(goalSelect.value), target: level.valueAsNumber,
+        durations: Object.fromEntries(manual)
+      };
+      window._saveConfig();
+    }
+
+    function renderPath () {
+      output.replaceChildren();
+      const planet = chosenPlanet();
+      const path = planner.goalPath(planet, Number(goalSelect.value), level.valueAsNumber);
+      if (!path) {
+        output.append(element('p', t('TARGET_RANGE', { max: planner.maxGoalLevel })));
+        return;
+      }
+      if (path.current !== null) {
+        output.append(element('p', t('GOAL_PROGRESS', { current: path.current, target: level.valueAsNumber })));
+      }
+      if (path.unknownLevels.length) {
+        const missing = path.unknownLevels.map(([id, target]) => technologyName(id) + ' ' + target).join(' · ');
+        output.append(element('p', t('LEVELS_UNKNOWN', { levels: missing })));
+      } else if (!path.steps.length) {
+        output.append(element('p', t('GOAL_REACHED')));
+        return;
+      }
+      if (!path.steps.length) return;
+
+      const now = Date.now();
+      const balances = planner.snapshot(planet.resources, now, planet.isCurrent);
+      const steps = path.steps.map(step => {
+        const durationKey = [key(planet), step.id, step.next].join('/');
+        return { ...step, durationKey, duration: step.duration ?? planner.number(manual.get(durationKey)), slot: getSlot(planet, step, now) };
+      });
+      const costs = planner.resources.map(resource => quantity(steps.reduce((sum, step) => sum + step.costs[resource], 0)));
+      output.append(element('p', t(path.unknownLevels.length ? 'KNOWN_COSTS' : 'TOTAL_COSTS', { costs: costs.join(' / ') })));
+      const running = steps.find(step => step.inProgress);
+      const timings = running || path.unknownLevels.length ? [] : planner.timeline(balances, steps);
+      const final = timings.at(-1);
+      if (running) output.append(element('p', t('GOAL_RUNNING', { upgrade: label(running) })));
+      if (final?.index === steps.length - 1 && Number.isFinite(final.finish)) output.append(element('p', finish(final.finish, now)));
+      if (timings.length && steps.some(step => step.slot.status === 'unknown')) output.append(element('p', t('GOAL_SLOT_NOTE')));
+
+      const { grid, body } = table(['UPGRADE', 'COST', 'STEP_HOURS', 'TIMING']);
+      grid.classList.add('uipp-goal-table');
+      steps.forEach((step, index) => {
+        const row = body.insertRow();
+        const title = label(step);
+        row.insertCell().textContent = title;
+        const price = planner.resources.map(resource => quantity(step.costs[resource])).join(' / ');
+        row.insertCell().textContent = (step.estimatedCost ? '≈ ' : '') + price;
+        const durationCell = row.insertCell();
+        if (path.steps[index].duration === null && !step.inProgress) {
+          const input = element('input', undefined, {
+            type: 'number', min: '0.0001', step: 'any', 'aria-label': t('STEP_HOURS') + ' · ' + title
+          });
+          input.value = step.duration === null ? '' : step.duration / 3600;
+          input.addEventListener('change', () => {
+            if (!input.validity.valid) return;
+            if (input.value) manual.set(step.durationKey, input.valueAsNumber * 3600);
+            else manual.delete(step.durationKey);
+            save();
+            renderPath();
+          });
+          durationCell.append(input);
+        } else {
+          durationCell.textContent = step.inProgress ? unknown : time(step.duration);
+        }
+        const timing = row.insertCell();
+        const result = timings[index];
+        if (step.inProgress) timing.textContent = t('IN_PROGRESS');
+        else if (!result) timing.textContent = unknown;
+        else if (!Number.isFinite(result.start)) timing.textContent = blockers(result);
+        else {
+          timing.append(element('div', startText(result.start, step.slot.status !== 'unknown', now)),
+            element('div', finish(result.finish, now)));
+        }
+      });
+      showTable(output, grid, 'MULTISTEP');
+    }
+
+    level.value = initial >= 0 && Number(goalSelect.value) === saved.id ? saved.target : suggestedLevel();
+    for (const select of [planetSelect, goalSelect]) select.addEventListener('change', () => {
+      level.value = suggestedLevel();
+      save();
+      renderPath();
+    });
+    level.addEventListener('change', () => { save(); renderPath(); });
+    renderPath();
+    return renderPath;
+  }
+
+  function addDefense (section, planets) {
+    const block = element('details', undefined, { class: 'uipp-defense-plan uipp-stats-details' });
+    block.append(element('summary', t('DEFENSE')));
+    const controls = element('div', undefined, { class: 'uipp-plan-controls' });
+    const planetSelect = element('select');
+    const role = element('select');
+    const batch = element('input', undefined, { type: 'number', min: 1, max: 1000000, step: 1, value: 10, required: '' });
+    planets.forEach((planet, index) => option(planetSelect, index, planet.name));
+    planetSelect.selectedIndex = Math.max(0, planets.findIndex(planet => planet.isCurrent));
+    for (const name of ['LIGHT', 'HEAVY', 'SHIELD']) option(role, name, t('DEFENSE_' + name));
+    control(controls, 'PLANET', planetSelect);
+    control(controls, 'DEFENSE_ROLE', role);
+    const quantityField = control(controls, 'DEFENSE_AMOUNT', batch);
+    const output = element('div');
+    block.append(controls, output, element('p', t('DEFENSE_NOTE')));
+    section.append(block);
+
+    function choosePriority () {
+      const known = planets[Number(planetSelect.value)].planningDefense;
+      const hasLight = [401, 402].some(id => known?.[id]?.count > 0);
+      const missingDome = [407, 408].some(id => known?.[id]?.count === 0 && known[id].locked === false);
+      const hasHeavy = [404, 406].some(id => known?.[id]?.count > 0);
+      const unlockedHeavy = [404, 406].some(id => known?.[id]?.locked === false);
+      role.value = hasLight && missingDome ? 'SHIELD' : hasLight && !hasHeavy && unlockedHeavy ? 'HEAVY' : 'LIGHT';
+      renderDefense();
+    }
+
+    function renderDefense () {
+      const planet = planets[Number(planetSelect.value)];
+      const now = Date.now();
+      const stamp = planner.number(planet.planningDefenseAt);
+      output.replaceChildren(element('p', t('DEFENSE_HELP_' + role.value)));
+      output.append(element('p', stamp > 0 ? t('DEFENSE_SEEN', { date: date((stamp - now) / 1000, now) }) : t('DEFENSE_READ')));
+      quantityField.hidden = role.value === 'SHIELD';
+      if (!quantityField.hidden && !batch.validity.valid) return;
+
+      const balances = planner.snapshot(planet.resources, now, planet.isCurrent);
+      const units = planner.defenseOptions(planet, balances, role.value, quantityField.hidden ? 1 : batch.valueAsNumber);
+      const name = unit => unit.name || t('DEFENSE_UNIT_' + unit.id);
+      const preferred = units.filter(unit => unit.usable && Number.isFinite(unit.ready.seconds))
+        .sort((a, b) => a.ready.seconds - b.ready.seconds)[0];
+      if (preferred) output.append(element('p', t('DEFENSE_PICK', { unit: name(preferred), count: quantity(preferred.batch) })));
+      const { grid, body } = table(['UPGRADE', 'DEFENSE_OWNED', 'COST', 'DEFENSE_AFFORD', 'TIMING']);
+      for (const unit of units) {
+        const row = body.insertRow();
+        row.insertCell().textContent = name(unit);
+        row.insertCell().textContent = unit.count === null ? unknown : quantity(unit.count);
+        const costs = planner.resources.map(resource => quantity(unit.costs[resource]));
+        row.insertCell().textContent = (unit.estimatedCost ? '≈ ' : '') + costs.join(' / ');
+        row.insertCell().textContent = unit.complete ? '0' : unit.usable && unit.affordable !== null ? quantity(unit.affordable) : unknown;
+        row.insertCell().textContent = unit.complete ? t('DEFENSE_BUILT') : unit.locked ? t('CHECK_REQUIREMENTS') :
+          unit.usable ? ready(unit.ready, now) : t('DEFENSE_VERIFY');
+      }
+      showTable(output, grid, 'DEFENSE');
+    }
+
+    planetSelect.addEventListener('change', choosePriority);
+    role.addEventListener('change', renderDefense);
+    batch.addEventListener('input', renderDefense);
+    block.addEventListener('toggle', () => { if (block.open) renderDefense(); });
+    choosePriority();
   }
 
   function render (myPlanets) {
@@ -347,16 +544,28 @@ var fn = function () {
 
     let timings = planner.queueTimings();
     const getSlot = (planet, plan, now) => planner.queueSlot(timings, plan.id, planet.id, now);
-    const updateComparison = addComparison(section, planets, getSlot);
+    const updateGoal = addGoalPath(section, planets, getSlot);
+    addDefense(section, planets);
+    const comparison = element('details', undefined, { class: 'uipp-stats-details' });
+    comparison.append(element('summary', t('COMPARE')));
+    section.append(comparison);
+    const updateComparison = addComparison(comparison, planets, getSlot);
     const withGoals = planets.filter(planet => planet.plans.length);
-    const updateRoutes = withGoals.length ? addRoutes(section, withGoals, getSlot) : null;
+    let updateRoutes;
+    if (withGoals.length) {
+      const routes = element('details', undefined, { class: 'uipp-stats-details' });
+      routes.append(element('summary', t('ROUTES')));
+      section.append(routes);
+      updateRoutes = addRoutes(routes, withGoals, getSlot);
+      routes.append(element('p', t('ASSUMPTIONS')));
+    }
     updateOpenPlanner = () => {
       if (!section.isConnected) return;
       timings = planner.queueTimings();
+      updateGoal();
       updateComparison();
       updateRoutes?.();
     };
-    section.append(element('p', t('ASSUMPTIONS')));
     return section;
   }
 

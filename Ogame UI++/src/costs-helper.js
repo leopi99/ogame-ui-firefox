@@ -36,7 +36,10 @@ var fn = function () {
         missingResources[res] = balances[res].now === null ? 0 : costs[res] - balances[res].now;
       });
       if (!resNames.every(res => costs[res] !== null && costs[res] >= 0)) return;
-      if (window.config.features.nextbuilds) planner.observe($detail[0], costs);
+      if (window.config.features.nextbuilds) {
+        planner.readLevels();
+        planner.observe($detail[0], costs);
+      }
       if (resNames.some(res => costs[res] > 0)) {
 
         if (window.config.features.missingresources) {

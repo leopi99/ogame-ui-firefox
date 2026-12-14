@@ -29,9 +29,32 @@ var fn = function () {
     14212: [0.06, 0.06, 0.06]
   };
   const requirements = {
+    106: { 31: 3 },
+    113: { 31: 1 },
+    117: { 31: 2, 113: 1 },
+    120: { 31: 1, 113: 2 },
+    121: { 31: 4, 113: 4, 120: 5 },
     122: { 31: 4, 113: 8, 120: 10, 121: 5 },
     124: { 31: 3, 106: 4, 117: 3 }
   };
+  const milestoneCosts = {
+    31: [200, 400, 200],
+    106: [200, 1000, 200],
+    113: [0, 800, 400],
+    117: [2000, 4000, 600],
+    120: [200, 100, 0],
+    121: [1000, 300, 100]
+  };
+  const goalIds = [124, 122, 1, 2, 3];
+  const maxGoalLevel = 40;
+  const defenseUnits = [
+    { id: 401, role: 'LIGHT', cost: [2000, 0, 0] },
+    { id: 402, role: 'LIGHT', cost: [1500, 500, 0] },
+    { id: 404, role: 'HEAVY', cost: [20000, 15000, 2000] },
+    { id: 406, role: 'HEAVY', cost: [50000, 50000, 30000] },
+    { id: 407, role: 'SHIELD', cost: [10000, 10000, 0], single: true },
+    { id: 408, role: 'SHIELD', cost: [50000, 50000, 0], single: true }
+  ];
   const day = 86400;
 
   function number (value) {
@@ -158,17 +181,17 @@ var fn = function () {
     return { ready, atSlot, seconds: slotWait + atSlot.seconds };
   }
 
-  function simulate (balances, steps) {
+  function timeline (balances, steps) {
     let elapsed = 0;
-    let result;
+    const results = [];
     for (let index = 0; index < steps.length; index++) {
       const step = steps[index];
       const slotWait = Math.max(0, (step.slot?.seconds ?? 0) - elapsed);
       const estimate = startEstimate(balances, step.costs, slotWait);
       const start = elapsed + estimate.seconds;
       const finish = Number.isFinite(step.duration) ? start + step.duration : null;
-      result = { ...estimate.atSlot, ready: estimate.ready, elapsed, start, finish, index };
-      if (!Number.isFinite(finish) || index === steps.length - 1) return result;
+      results.push({ ...estimate.atSlot, ready: estimate.ready, elapsed, start, finish, index });
+      if (!Number.isFinite(finish) || index === steps.length - 1) break;
 
       balances = project(balances, estimate.seconds);
       for (const resource of resources) {
@@ -180,12 +203,20 @@ var fn = function () {
       if (step.mine && step.gain !== null) balances[step.mine].prod += step.gain;
       elapsed = finish;
     }
-    return result;
+    return results;
+  }
+
+  function simulate (balances, steps) {
+    return timeline(balances, steps).at(-1);
+  }
+
+  function resourceCosts (costs) {
+    return Object.fromEntries(resources.map((resource, index) => [resource, costs[index]]));
   }
 
   function modeledCosts (type, level) {
     const costs = window.uipp_getCost(type, level - 1);
-    return Object.fromEntries(resources.map((resource, index) => [resource, Math.floor(costs[index])]));
+    return resourceCosts(costs.map(value => type === 'astrophysics' ? Math.round(value / 100) * 100 : Math.floor(value)));
   }
 
   function mineGain (planet, mine, level) {
@@ -269,9 +300,25 @@ var fn = function () {
     const planet = settings.my.planets[planetKey()];
     if (!planet) return;
     let changed = false;
+    const observedDefense = {};
     for (const technology of document.querySelectorAll('.technology[data-technology], #producers li[data-technology]')) {
       const id = Number(technology.dataset.technology);
       const level = number(technology.querySelector('.level')?.dataset.value);
+      if (defenseUnits.some(unit => unit.id === id) && technology.getClientRects().length) {
+        const status = technology.dataset.status;
+        const amount = technology.querySelector('.level, .amount');
+        const displayed = amount?.textContent.trim().replace(/[\s.,'’]/g, '');
+        const count = Number.isSafeInteger(level) ? level : number(amount?.dataset.value ??
+          (/^\d+$/.test(displayed) ? displayed : null));
+        observedDefense[id] = {
+          ...planet.planningDefense?.[id],
+          count: Number.isSafeInteger(count) && count >= 0 ? count : null,
+          name: technology.getAttribute('aria-label')?.trim() || null,
+          locked: status === 'off' || technology.classList.contains('off') ? true :
+            ['on', 'active', 'disabled'].includes(status) || technology.classList.contains('on') ? false : null
+        };
+        continue;
+      }
       if (!canPlan(id) || !Number.isInteger(level) || level < 0) continue;
       const levels = id >= 100 && id < 200 ?
         (settings.planningResearchLevels ||= {}) : (planet.planningLevels ||= {});
@@ -279,6 +326,11 @@ var fn = function () {
         levels[id] = level;
         changed = true;
       }
+    }
+    if (Object.keys(observedDefense).length) {
+      planet.planningDefense = { ...planet.planningDefense, ...observedDefense };
+      planet.planningDefenseAt = Date.now();
+      changed = true;
     }
     if (changed) window._saveConfig();
   }
@@ -301,6 +353,14 @@ var fn = function () {
     if (!detail) return;
     const id = Number(detail.dataset.technologyId);
     const planet = window.config.my.planets[planetKey()];
+    if (planet && defenseUnits.some(unit => unit.id === id)) {
+      const count = number(detail.querySelector('input#build_amount, .build_amount input')?.value);
+      if (count !== null && count !== 1) return;
+      const records = (planet.planningDefense ||= {});
+      records[id] = { ...records[id], costs, name: detail.querySelector('h3')?.textContent.trim() || records[id]?.name };
+      window._saveConfig();
+      return;
+    }
     if (!planet || !canPlan(id)) return;
     const level = number(detail.querySelector('.information .level')?.dataset.value);
     const name = detail.querySelector('h3')?.textContent.trim();
@@ -324,6 +384,65 @@ var fn = function () {
       records[id] = record;
       window._saveConfig();
     }
+  }
+
+  function goalPath (planet, id, target) {
+    if (!goalIds.includes(id) || !Number.isInteger(target) || target < 1 || target > maxGoalLevel) return null;
+    const current = knownLevel(planet, id);
+    const scheduled = new Map();
+    const unknownLevels = new Map();
+    const steps = [];
+
+    function visit (technology, level) {
+      const observed = knownLevel(planet, technology);
+      const planned = scheduled.get(technology) ?? observed;
+      if (planned !== null && planned >= level) return;
+      for (const [required, minimum] of Object.entries(requirements[technology] || {})) {
+        visit(Number(required), minimum);
+      }
+      if (planned === null) {
+        unknownLevels.set(technology, Math.max(level, unknownLevels.get(technology) || 0));
+        return;
+      }
+      const detail = planet.planningUpgrades?.[technology];
+      const timerKey = mines[technology] ? '[' + planet.coords.join(':') + ']-' + mines[technology] :
+        ({ 122: 'plasma', 124: 'astro' })[technology];
+      for (let next = planned + 1; next <= level; next++) {
+        const exact = detail?.level === next ? detail : null;
+        const base = milestoneCosts[technology];
+        steps.push({
+          id: technology,
+          next,
+          costs: exact?.costs || (base ? resourceCosts(base.map(value => value * 2 ** (next - 1))) :
+            modeledCosts(research[technology] || mines[technology], next)),
+          duration: exact?.duration ?? null,
+          estimatedCost: !exact,
+          inProgress: next === observed + 1 && (window.config.inprog?.[timerKey] || 0) > Date.now()
+        });
+      }
+      scheduled.set(technology, level);
+    }
+
+    visit(id, target);
+    return { current, steps, unknownLevels: [...unknownLevels] };
+  }
+
+  function defenseOptions (planet, balances, role, quantity) {
+    return defenseUnits.filter(unit => unit.role === role).map(unit => {
+      const snapshot = planet.planningDefense?.[unit.id];
+      const count = snapshot?.count ?? null;
+      const unitCosts = snapshot?.costs || resourceCosts(unit.cost);
+      const batch = unit.single ? 1 : quantity;
+      const costs = resourceCosts(resources.map(resource => unitCosts[resource] * batch));
+      const ready = availability(balances, costs);
+      const complete = unit.single && count > 0;
+      const usable = snapshot?.locked === false && !complete && (!unit.single || count === 0);
+      const maximum = Math.min(...resources.filter(resource => unitCosts[resource] > 0)
+        .map(resource => balances[resource].now === null ? NaN : Math.floor(balances[resource].now / unitCosts[resource])));
+      return { ...unit, name: snapshot?.name, count, costs, batch, ready, complete, usable,
+        locked: snapshot?.locked ?? null, estimatedCost: !snapshot?.costs,
+        affordable: Number.isFinite(maximum) ? (unit.single ? Math.min(1, maximum) : maximum) : null };
+    });
   }
 
   function candidates (planet) {
@@ -372,7 +491,8 @@ var fn = function () {
 
   window.uipp_upgradePlanner = {
     resources, day, number, duration, snapshot, availability, queueTimings, queueSlot, startEstimate,
-    simulate, readLevels, observe, candidates, productionGain
+    simulate, timeline, readLevels, observe, candidates, productionGain, goalIds, maxGoalLevel, knownLevel,
+    goalPath, defenseOptions
   };
 };
 

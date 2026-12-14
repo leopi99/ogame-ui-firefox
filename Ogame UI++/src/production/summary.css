@@ -29,15 +29,30 @@
     --production-text: #132234;
     --production-muted: #435b72;
     --production-border: #bac8d7;
+    --production-next: #195885;
     background: #f5f8fc;
   }
 }
 
 .uipp-production-heading {
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
   color: var(--production-text);
   font-size: 15px;
+}
+
+.uipp-production-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.uipp-production-count {
+  color: var(--production-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .uipp-production-list {
@@ -62,6 +77,23 @@
 
 .uipp-production-clock {
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.uipp-production-next-label {
+  display: block;
+  color: var(--production-next);
+  font-size: 0.88em;
+  margin-bottom: 3px;
+}
+
+.uipp-production-next-label:empty {
+  display: none;
+}
+
+.uipp-production-quiet .uipp-production-row,
+.uipp-production-quiet .uipp-production-time {
+  color: var(--production-muted);
 }
 
 .uipp-production-next .uipp-production-clock {

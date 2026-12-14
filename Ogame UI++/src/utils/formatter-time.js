@@ -9,7 +9,7 @@ var fn = function () {
     var start = Date.now();
     var interval = setInterval(function () {
       var $el = $('#time-' + id);
-      if (!$el) {
+      if (!$el.length) {
         clearInterval(interval);
         return;
       }

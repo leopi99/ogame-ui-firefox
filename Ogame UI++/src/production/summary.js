@@ -5,6 +5,7 @@
   const staleAfter = 15 * 60 * 1000;
   const strings = {
     it: {
+      active: 'In corso',
       universe: 'Universo',
       stale: 'Rilevazione non recente',
       title: 'Costruzioni e ricerche',
@@ -24,6 +25,7 @@
       day: 'g'
     },
     en: {
+      active: 'In progress',
       universe: 'Universe',
       stale: 'Stale snapshot',
       title: 'Construction and research',
@@ -43,6 +45,7 @@
       day: 'd'
     },
     fr: {
+      active: 'En cours',
       universe: 'Univers',
       stale: 'Relevé ancien',
       title: 'Constructions et recherches',
@@ -62,6 +65,7 @@
       day: 'j'
     },
     de: {
+      active: 'In Arbeit',
       universe: 'Universum',
       stale: 'Veralteter Stand',
       title: 'Bau und Forschung',
@@ -81,6 +85,7 @@
       day: 'T'
     },
     es: {
+      active: 'En curso',
       universe: 'Universo',
       stale: 'Lectura antigua',
       title: 'Construcciones e investigaciones',
@@ -100,6 +105,7 @@
       day: 'd'
     },
     tr: {
+      active: 'Devam eden',
       universe: 'Evren',
       stale: 'Eski kayıt',
       title: 'İnşaat ve araştırma',
@@ -119,6 +125,7 @@
       day: 'g'
     },
     pl: {
+      active: 'W toku',
       universe: 'Uniwersum',
       stale: 'Nieaktualny odczyt',
       title: 'Budowa i badania',
@@ -176,11 +183,15 @@
 
   function render (container, records, locale, emptyMessage, { showStale = false } = {}) {
     const t = language(locale);
-    container.replaceChildren(node('h2', t.title, 'uipp-production-heading'));
+    const header = node('div', '', 'uipp-production-header');
+    header.append(node('h2', t.title, 'uipp-production-heading'));
+    container.replaceChildren(header);
     if (!records.length) {
       container.append(node('p', emptyMessage || t.waiting, 'uipp-production-note'));
       return () => false;
     }
+    const active = node('span', '', 'uipp-production-count');
+    header.append(active);
 
     const entries = records.slice().sort((a, b) =>
       (a.endAt ?? Infinity) - (b.endAt ?? Infinity) || b.seenAt - a.seenAt
@@ -190,6 +201,8 @@
     const observations = [];
     for (const record of entries) {
       const item = node('li', '', 'uipp-production-item');
+      const nextLabel = node('span', '', 'uipp-production-next-label');
+      item.append(nextLabel);
       const heading = node('div', '', 'uipp-production-row');
       const type = t[record.type] || '';
       heading.append(node('strong', record.name || type));
@@ -198,11 +211,12 @@
         .filter(Boolean).join(' · '), 'uipp-production-note'));
       if (record.endAt === null) {
         item.append(node('p', t.idle, 'uipp-production-time'));
+        item.classList.add('uipp-production-quiet');
       } else {
         item.append(node('p', t.finish + ' ' + dateLabel(record.endAt, locale), 'uipp-production-time'));
         const clock = node('span', '', 'uipp-production-clock');
         heading.append(clock);
-        countdowns.push({ endAt: record.endAt, clock, item });
+        countdowns.push({ endAt: record.endAt, clock, item, nextLabel });
       }
       const observed = t.observed + ' ' + dateLabel(record.seenAt, locale);
       const note = node('p', observed, 'uipp-production-note');
@@ -220,12 +234,18 @@
         if (note.textContent !== text) note.textContent = text;
         note.classList.toggle('uipp-production-stale', stale);
       }
-      const next = countdowns.find(entry => entry.endAt > now);
+      const running = countdowns.filter(entry => entry.endAt > now);
+      const count = t.active + ' · ' + running.length;
+      if (active.textContent !== count) active.textContent = count;
+      const next = running[0];
       for (const entry of countdowns) {
         const left = entry.endAt - now;
-        const text = (entry === next ? t.next + ' · ' : '') + (left > 0 ? remaining(left, t) : t.expired);
+        const text = left > 0 ? remaining(left, t) : t.expired;
         if (entry.clock.textContent !== text) entry.clock.textContent = text;
+        const hint = entry === next ? t.next : '';
+        if (entry.nextLabel.textContent !== hint) entry.nextLabel.textContent = hint;
         entry.item.classList.toggle('uipp-production-next', entry === next);
+        entry.item.classList.toggle('uipp-production-quiet', left <= 0);
       }
       return Boolean(next);
     }

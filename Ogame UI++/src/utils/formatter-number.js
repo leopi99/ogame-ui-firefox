@@ -16,7 +16,7 @@ var fn = function () {
     var start = Date.now();
     var interval = setInterval(function () {
       var $el = $('#number-' + id);
-      if (!$el) {
+      if (!$el.length) {
         clearInterval(interval);
         return;
       }
