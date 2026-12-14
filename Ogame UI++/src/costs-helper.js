@@ -2,6 +2,7 @@ var fn = function () {
   'use strict';
   window._addCostsHelperInterval = function _addCostsHelperInterval () {
     var planner = window.uipp_upgradePlanner;
+    var population = window.uipp_lifeformPopulation;
     var worth = window.uipp_getResourcesWorth();
     if (window.config.features.nextbuilds) planner.readLevels();
     var resources = window._getCurrentPlanetResources();
@@ -24,7 +25,9 @@ var fn = function () {
       var $detail = $(this).closest('#technologydetails');
       if (!$detail.length) $detail = $('#technologydetails');
       var $costs = $detail.find('.costs');
-      if (!$costs.length) return;
+      var technologyId = Number($detail.attr('data-technology-id'));
+      var requiredPopulation = population?.requirement($detail[0], technologyId);
+      if (!$costs.length && !requiredPopulation) return;
       var now = Date.now();
       var balances = planner.snapshot(resources, now, true);
       resNames.forEach(function (res) {
@@ -40,12 +43,13 @@ var fn = function () {
         planner.readLevels();
         planner.observe($detail[0], costs);
       }
-      if (resNames.some(res => costs[res] > 0)) {
+      var hasResourceCosts = resNames.some(res => costs[res] > 0);
+      if (window.config.features.missingresources && (hasResourceCosts || requiredPopulation)) {
+        if (hasResourceCosts) _addRessourceCountHelper($costs);
+        _showTimingPanel(this, $detail, costs, technologyId, requiredPopulation);
+      }
 
-        if (window.config.features.missingresources) {
-          _addRessourceCountHelper($costs);
-          _showTimingPanel(this, $detail, costs);
-        }
+      if (hasResourceCosts) {
 
         // for non-commanders only
         if ((window.config.features.missingresources || window.config.features.minetext) &&
@@ -91,21 +95,14 @@ var fn = function () {
       }) + '</li>');
     }
 
-    function _showTimingPanel (content, $detail, costs) {
+    function _showTimingPanel (content, $detail, costs, technologyId, requiredPopulation) {
       if ($detail.find('#build_amount, .build_amount').length) return;
       var menu = document.getElementById('menuTable');
       if (!menu) return;
       var wrapper = content.closest('#technologydetails_wrapper') || content.closest('#technologydetails_content');
-      var technologyId = Number($detail.attr('data-technology-id'));
       var duration = planner.duration($detail.find('.build_duration time').attr('datetime'));
-      var view = window.uipp_upgradePlannerView;
-      var panel = document.createElement('section');
-      panel.className = 'uipp-upgrade-estimates';
-      panel.hidden = true;
-      var title = document.createElement('h3');
-      title.textContent = window._translate('PLAN_TIMING');
-      var list = document.createElement('ul');
-      panel.append(title, list);
+      var { panel, update } = window.uipp_upgradePlannerView.createSidebar();
+      var populationTimer;
 
       function placePanel () {
         if (panel.hidden) return;
@@ -152,6 +149,7 @@ var fn = function () {
       closeTimingPanel = function () {
         changes.disconnect();
         size.disconnect();
+        if (populationTimer) window.clearInterval(populationTimer);
         window.removeEventListener('resize', syncVisibility);
         window.removeEventListener('scroll', placePanel);
         panel.remove();
@@ -164,20 +162,25 @@ var fn = function () {
         var now = Date.now();
         var planetId = document.querySelector('meta[name=ogame-planet-id]')?.content;
         var slot = planner.queueSlot(planner.queueTimings(), technologyId, planetId, now);
-        var estimate = planner.startEstimate(planner.snapshot(resources, now, true), costs, slot.seconds);
+        var balances = planner.snapshot(resources, now, true);
+        var lifeforms = requiredPopulation && population.estimate(requiredPopulation, technologyId);
+        var wait = lifeforms?.seconds ?? 0;
+        var estimate = planner.startEstimate(balances, costs, Math.max(slot.seconds, Number.isFinite(wait) ? wait : 0));
         var tile = document.querySelector('.technology[data-technology="' + technologyId + '"]');
         var unavailable = tile?.dataset.status === 'off' || tile?.classList.contains('off');
-        var lines = technologyId > 0 && !unavailable ? view.timingLines(estimate, slot, now) : [view.ready(estimate.ready, now)];
-        if (!unavailable && duration !== null && Number.isFinite(estimate.seconds)) {
-          lines.push(view.finish(estimate.seconds + duration, now));
-        }
-        list.replaceChildren(...lines.map(function (line) {
-          var item = document.createElement('li');
-          item.textContent = line;
-          return item;
-        }));
+        var populationBlocksStart = !Number.isFinite(wait) ||
+          ((lifeforms?.needsHousing || lifeforms?.needsFood) && estimate.seconds > 0);
+        var conditional = unavailable && lifeforms?.missing > 0;
+        update({
+          estimate, slot, now, unavailable, conditional, duration, lifeforms,
+          showSlot: technologyId > 0 && (!unavailable || Boolean(lifeforms)),
+          canStart: technologyId > 0 && !populationBlocksStart && (!unavailable || conditional)
+        });
       }
       updateTiming();
+      if (requiredPopulation) populationTimer = window.setInterval(function () {
+        if (!panel.hidden && !document.hidden) updateTiming?.();
+      }, 5000);
     }
 
     function _addProductionMaximumBuildableTextHelper (costs, balances) {

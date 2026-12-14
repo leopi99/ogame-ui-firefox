@@ -1,6 +1,23 @@
 var fn = function () {
   'use strict';
   var _cachedResources = null;
+  var initialResourceBar = null;
+
+  window.uipp_readResourceBar = function () {
+    const liveResources = typeof resourcesBar === 'undefined' ? null : resourcesBar?.resources;
+    if (liveResources?.metal) return liveResources;
+    if (!initialResourceBar) {
+      const initialization = [...document.querySelectorAll('script')]
+        .map(element => element.textContent.match(/reloadResources\((\{[\s\S]*?\})\s*\)\s*;/))
+        .find(Boolean);
+      try {
+        initialResourceBar = initialization ? JSON.parse(initialization[1]).resources : null;
+      } catch {
+        initialResourceBar = null;
+      }
+    }
+    return initialResourceBar;
+  };
 
   window._getCurrentPlanetResources = function _getCurrentPlanetResources () {
     if (_cachedResources) {
@@ -49,19 +66,7 @@ var fn = function () {
       }
     };
 
-    // Read the resource bar supplied by the page, or its initial snapshot.
-    let dataResources = typeof resourcesBar === 'undefined' ? null : resourcesBar?.resources;
-    if (!dataResources?.metal) {
-      const initialization = [...document.querySelectorAll('script')]
-        .map(element => element.textContent.match(/reloadResources\((\{[\s\S]*?\})\s*\)\s*;/))
-        .find(Boolean);
-      if (!initialization) return null;
-      try {
-        dataResources = JSON.parse(initialization[1]).resources;
-      } catch {
-        return null;
-      }
-    }
+    const dataResources = window.uipp_readResourceBar();
     if (!dataResources?.metal || !dataResources.crystal || !dataResources.deuterium) return null;
     resources.energy = dataResources.energy?.amount ?? null;
 

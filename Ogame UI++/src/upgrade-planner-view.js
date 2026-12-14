@@ -75,6 +75,126 @@ var fn = function () {
     return node;
   }
 
+  function sidebarMetric (label, value, note, state) {
+    const metric = element('div', undefined, { class: 'uipp-estimate-metric' });
+    if (state) metric.dataset.state = state;
+    const details = element('dd', value);
+    if (note) details.append(element('small', note));
+    metric.append(element('dt', label), details);
+    return metric;
+  }
+
+  function sidebarPopulation ({ actual, required, missing, housing, food, maximum, recommendations, seconds }) {
+    const format = value => value === null ? unknown : quantity(value);
+    const section = element('div', undefined, { class: 'uipp-estimate-population' });
+    section.append(element('h4', t('POPULATION')));
+    const counts = element('dl', undefined, { class: 'uipp-estimate-counts' });
+    counts.append(
+      sidebarMetric(t('SIDEBAR_PRESENT'), format(actual)),
+      sidebarMetric(t('SIDEBAR_REQUIRED'), format(required))
+    );
+    section.append(counts);
+    if (actual !== null && required > 0) {
+      section.append(element('progress', undefined, {
+        max: required, value: Math.min(actual, required), 'aria-label': t('SIDEBAR_POPULATION_PROGRESS')
+      }));
+    }
+
+    if (missing === 0) section.append(element('p', t('POPULATION_READY'), { 'data-state': 'ready' }));
+    if (missing > 0) section.append(element('p', t('POPULATION_MISSING', { missing: quantity(missing) }), { 'data-state': 'warning' }));
+    if (missing > 0 && Number.isFinite(seconds)) {
+      section.append(element('p', t('POPULATION_WAIT', { time: time(seconds) })));
+    } else if (missing !== 0 && !recommendations.length) {
+      section.append(element('p', t('POPULATION_UNKNOWN')));
+    }
+
+    const limits = element('dl', undefined, { class: 'uipp-estimate-limits' });
+    limits.append(
+      sidebarMetric(t('SIDEBAR_SUSTAINABLE'), format(maximum), null, maximum !== null && maximum < required ? 'warning' : null),
+      sidebarMetric(t('SIDEBAR_HOUSING'), format(housing), null, housing !== null && housing < required ? 'warning' : null),
+      sidebarMetric(t('SIDEBAR_FOOD_SUPPORT'), format(food), null, food !== null && food < required ? 'warning' : null)
+    );
+    section.append(limits);
+
+    if (recommendations.length) {
+      section.append(element('h4', t('SIDEBAR_UPGRADES')));
+      const upgrades = element('ul', undefined, { class: 'uipp-estimate-upgrades' });
+      for (const { type, name, current, level } of recommendations) {
+        const building = name || t(type === 'housing' ? 'POPULATION_HOUSING' : 'POPULATION_FOOD');
+        const item = element('li');
+        item.append(element('strong', building), element('span', level === null ?
+          t('SIDEBAR_LEVEL_UNKNOWN') : t('SIDEBAR_LEVEL_CHANGE', { current: quantity(current), level: quantity(level) })));
+        upgrades.append(item);
+      }
+      section.append(upgrades);
+    }
+    return section;
+  }
+
+  function sidebarTiming ({ estimate, slot, now, showSlot, canStart, unavailable, conditional, duration, lifeforms }) {
+    const section = element('div', undefined, { class: 'uipp-estimate-timing' });
+    const summary = element('dl', undefined, { class: 'uipp-estimate-summary' });
+    const starting = canStart && Number.isFinite(estimate.seconds);
+    const needsCapacity = lifeforms?.recommendations.length > 0;
+    const startLabel = t('SIDEBAR_START');
+    if (starting) {
+      const start = estimate.seconds === 0 ? t('NOW') : date(estimate.seconds, now);
+      const condition = conditional ? t('SIDEBAR_CONDITIONAL') : slot.status === 'unknown' ? t('SIDEBAR_IF_FREE') : null;
+      summary.append(sidebarMetric(startLabel, start, condition, 'ready'));
+      if (duration !== null && !conditional) {
+        summary.append(sidebarMetric(t('SIDEBAR_FINISH'), date(estimate.seconds + duration, now)));
+      }
+    } else {
+      const needsRequirements = !showSlot || (unavailable && !conditional);
+      const status = needsCapacity ? 'SIDEBAR_INCREASE_CAPACITY' : needsRequirements ? 'SIDEBAR_CHECK_REQUIREMENTS' : 'SIDEBAR_NO_ESTIMATE';
+      summary.append(sidebarMetric(startLabel, t(status), null, 'warning'));
+    }
+    section.append(summary);
+
+    const prerequisites = element('dl', undefined, { class: 'uipp-estimate-prerequisites' });
+    const { ready: resources, atSlot } = estimate;
+    if (!Number.isFinite(resources.seconds)) {
+      prerequisites.append(sidebarMetric(t('SIDEBAR_RESOURCES'), blockers(resources), null, 'warning'));
+    } else if (canStart && !starting) {
+      prerequisites.append(sidebarMetric(t('SIDEBAR_RESOURCES'), blockers(atSlot), null, 'warning'));
+    } else if (resources.seconds === 0) {
+      prerequisites.append(sidebarMetric(t('SIDEBAR_RESOURCES'), t('SIDEBAR_AVAILABLE'), null, 'ready'));
+    } else {
+      const limiting = resources.limiting ? resourceName(resources.limiting) : null;
+      const wait = t('SIDEBAR_IN', { time: time(resources.seconds) });
+      prerequisites.append(sidebarMetric(t('SIDEBAR_RESOURCES'), limiting ? limiting + ' · ' + wait : wait,
+        date(resources.seconds, now)));
+    }
+    if (showSlot) {
+      const slotLabel = t('SIDEBAR_QUEUE');
+      if (slot.status === 'busy') prerequisites.append(sidebarMetric(t('SIDEBAR_QUEUE_BUSY'), date(slot.seconds, now)));
+      else if (slot.status === 'idle') {
+        prerequisites.append(sidebarMetric(slotLabel, t('SIDEBAR_QUEUE_IDLE'), date((slot.seenAt - now) / 1000, now)));
+      } else prerequisites.append(sidebarMetric(slotLabel, t('SIDEBAR_CHECK')));
+    }
+    section.append(prerequisites);
+    return section;
+  }
+
+  function createSidebar () {
+    const panel = element('section', undefined, { class: 'uipp-upgrade-estimates' });
+    panel.hidden = true;
+    panel.append(element('h3', t('TIMING')));
+    const timing = element('div');
+    const population = element('div');
+    panel.append(timing, population);
+
+    function update (data) {
+      const times = sidebarTiming(data);
+      if (!times.isEqualNode(timing.firstChild)) timing.replaceChildren(times);
+      if (data.lifeforms) {
+        const lifeforms = sidebarPopulation(data.lifeforms);
+        if (!lifeforms.isEqualNode(population.firstChild)) population.replaceChildren(lifeforms);
+      }
+    }
+    return { panel, update };
+  }
+
   function table (headers) {
     const grid = element('table', undefined, { class: 'uipp-table bordered' });
     const row = grid.createTHead().insertRow();
@@ -569,7 +689,7 @@ var fn = function () {
     return section;
   }
 
-  window.uipp_upgradePlannerView = { render, ready, finish, timingLines };
+  window.uipp_upgradePlannerView = { render, createSidebar };
 };
 
 var script = document.createElement('script');
