@@ -4,6 +4,30 @@ var fn = function () {
   const resources = ['metal', 'crystal', 'deuterium'];
   const mines = { 1: 'metal', 2: 'crystal', 3: 'deuterium' };
   const research = { 122: 'plasma', 124: 'astrophysics' };
+  // Percentage points of mine production added by one level.
+  const productionBonuses = {
+    122: [1, 0.66, 0.33],
+    11106: [1.5, 0, 0],
+    11108: [0, 1.5, 1],
+    12106: [2, 0, 0],
+    12109: [0, 2, 0],
+    12110: [0, 0, 2],
+    13110: [0, 0, 2],
+    11202: [0.06, 0.06, 0.06],
+    11208: [0.06, 0.06, 0.06],
+    12202: [0, 0.08, 0],
+    12203: [0, 0, 0.08],
+    12205: [0.08, 0.08, 0.08],
+    12207: [0.08, 0, 0],
+    12210: [0.08, 0, 0],
+    12211: [0, 0.08, 0],
+    12212: [0, 0, 0.08],
+    13201: [0, 0, 0.08],
+    13206: [0.06, 0.06, 0.06],
+    13213: [0.06, 0.06, 0.06],
+    14202: [0, 0, 0.08],
+    14212: [0.06, 0.06, 0.06]
+  };
   const requirements = {
     122: { 31: 4, 113: 8, 120: 10, 121: 5 },
     124: { 31: 3, 106: 4, 117: 3 }
@@ -94,18 +118,59 @@ var fn = function () {
     return { seconds: blockers.length ? Infinity : seconds, limiting, blockers };
   }
 
+  function queueTimings () {
+    try {
+      return JSON.parse(document.documentElement.getAttribute('data-uipp-queue-timings')) || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function queueSlot (timings, technologyId, planetId, at) {
+    let key;
+    if (technologyId >= 100 && technologyId < 200) {
+      key = 'research:global';
+    } else if (planetId) {
+      const family = Math.floor(technologyId / 100);
+      if (technologyId > 0 && technologyId < 100) key = 'building:' + planetId;
+      if ([111, 121, 131, 141].includes(family)) key = 'lfbuilding:' + planetId;
+      if ([112, 122, 132, 142].includes(family)) key = 'lfresearch:' + planetId;
+    }
+    const record = key && timings[key];
+    if (record?.endAt === null) return { seconds: 0, status: 'idle', seenAt: record.seenAt };
+    if (Number.isFinite(record?.endAt) && record.endAt > at) {
+      return { seconds: (record.endAt - at) / 1000, status: 'busy', seenAt: record.seenAt };
+    }
+    // An elapsed estimate does not confirm that the slot is now free.
+    return { seconds: 0, status: 'unknown' };
+  }
+
+  function startEstimate (balances, costs, slotWait = 0) {
+    const ready = availability(balances, costs);
+    const atSlot = slotWait > 0 ? availability(project(balances, slotWait), costs) : ready;
+    if (slotWait > 0 && Number.isFinite(ready.seconds)) {
+      for (const blocker of atSlot.blockers) {
+        if (blocker.reason === 'PRODUCTION' && balances[blocker.resource].prod < 0) {
+          blocker.reason = 'DEPLETION';
+        }
+      }
+    }
+    return { ready, atSlot, seconds: slotWait + atSlot.seconds };
+  }
+
   function simulate (balances, steps) {
     let elapsed = 0;
     let result;
     for (let index = 0; index < steps.length; index++) {
       const step = steps[index];
-      const ready = availability(balances, step.costs);
-      const start = elapsed + ready.seconds;
+      const slotWait = Math.max(0, (step.slot?.seconds ?? 0) - elapsed);
+      const estimate = startEstimate(balances, step.costs, slotWait);
+      const start = elapsed + estimate.seconds;
       const finish = Number.isFinite(step.duration) ? start + step.duration : null;
-      result = { ...ready, start, finish, index };
+      result = { ...estimate.atSlot, ready: estimate.ready, elapsed, start, finish, index };
       if (!Number.isFinite(finish) || index === steps.length - 1) return result;
 
-      balances = project(balances, ready.seconds);
+      balances = project(balances, estimate.seconds);
       for (const resource of resources) {
         if (step.costs[resource] > 0) {
           balances[resource].now = Math.max(0, balances[resource].now - step.costs[resource]);
@@ -137,6 +202,57 @@ var fn = function () {
     const factor = mine === 'deuterium' ? 20 : 10;
     const consumption = n => Math.ceil(factor * n * 1.1 ** n);
     return consumption(level) - consumption(level - 1);
+  }
+
+  function baseMineOutput (planet, resource, level, speed) {
+    if (level === 0) return 0;
+    const position = Number(planet.coords[2]);
+    const production = level * 1.1 ** level * speed / 3600;
+    if (resource === 'metal') {
+      const positionBonus = { 6: 1.17, 7: 1.23, 8: 1.35, 9: 1.23, 10: 1.17 };
+      return 30 * production * (positionBonus[position] || 1);
+    }
+    if (resource === 'crystal') {
+      const positionBonus = { 1: 1.4, 2: 1.3, 3: 1.2 };
+      return 20 * production * (positionBonus[position] || 1);
+    }
+    const average = number(planet.averageTemp);
+    return average === null ? null : 10 * production * (1.44 - 0.004 * (average + 20));
+  }
+
+  function productionGain (planet, plan, planets, lifeformBonus) {
+    const totals = Object.fromEntries(resources.map(resource => [resource, 0]));
+    if (plan.mine) {
+      if (plan.gain === null || plan.energyBalance === null || plan.energyBalance < plan.energy) return null;
+      totals[plan.mine] = plan.gain;
+      return { totals, partial: false };
+    }
+
+    const speed = number(window.config.universe?.speed);
+    if (!(speed > 0) || (!plan.globalProduction &&
+        (plan.energy === null || plan.energyBalance === null || plan.energyBalance < Math.max(0, plan.energy)))) return null;
+    const affected = plan.globalProduction ? planets : [planet];
+    const multiplier = plan.id >= 11200 && plan.globalProduction ? 1 + lifeformBonus / 100 : 1;
+    let partial = false;
+    let measured = false;
+    for (const colony of affected) {
+      const energy = number(colony.resources.energy);
+      resources.forEach((resource, index) => {
+        const bonus = plan.productionBonus[index];
+        if (!bonus) return;
+        const level = knownLevel(colony, index + 1);
+        const base = level === null ? null : baseMineOutput(colony, resource, level, speed);
+        const observed = number(colony.resources[resource]?.prod);
+        if (energy === null || energy < 0 || !Number.isFinite(base) || observed === null) {
+          partial = true;
+          return;
+        }
+        measured = true;
+        const output = resource === 'deuterium' ? base : Math.min(base, Math.max(0, observed));
+        totals[resource] += output * bonus * multiplier / 100;
+      });
+    }
+    return measured ? { totals, partial } : null;
   }
 
   function canPlan (id) {
@@ -192,12 +308,14 @@ var fn = function () {
 
     const records = (planet.planningUpgrades ||= {});
     const technology = document.querySelector('.technology[data-technology="' + id + '"]');
+    const energy = detail.querySelector('.additional_energy_consumption .value');
+    const energyText = energy?.textContent.replace(/[\s.,'’]/g, '').replace('−', '-');
     const record = {
       level,
       name,
       costs,
       duration: duration(detail.querySelector('.build_duration time')?.dateTime),
-      energy: number(detail.querySelector('.additional_energy_consumption .value')?.dataset.value),
+      energy: number(energy?.dataset.value) ?? (/^[+-]?\d+$/.test(energyText) ? Number(energyText) : null),
       requiredEnergy: number(detail.querySelector('.costs .energy')?.dataset.value),
       requirementsText: detail.querySelector('.requirements, .prerequisites')?.textContent.trim().replace(/\s+/g, ' ') || '',
       unavailable: technology?.dataset.status === 'off' || technology?.classList.contains('off') || false
@@ -226,6 +344,8 @@ var fn = function () {
         id: requiredId, level, current: knownLevel(planet, Number(requiredId))
       })).filter(required => required.current === null || required.current < required.level);
       const timerKey = mine ? '[' + planet.coords.join(':') + ']-' + mine : ({ 122: 'plasma', 124: 'astro' })[id];
+      const productionBonus = productionBonuses[id];
+      const globalProduction = id === 122 || !!productionBonus && Math.floor(id / 100) % 10 === 2;
       result.push({
         id,
         next,
@@ -234,10 +354,12 @@ var fn = function () {
         costs: detail?.costs || modeledCosts(type, next),
         estimatedCost: !detail,
         duration: detail?.duration ?? null,
-        energy: detail?.energy ?? (mine ? mineEnergy(mine, next) : null),
+        energy: detail?.energy ?? (mine ? mineEnergy(mine, next) : (globalProduction ? 0 : null)),
         energyBalance: number(planet.resources.energy),
         requiredEnergy: detail?.requiredEnergy ?? null,
         gain: mine ? mineGain(planet, mine, next) : null,
+        productionBonus,
+        globalProduction,
         requiredLevels,
         requirementsText: detail?.requirementsText || '',
         requirementsKnown: !!(mine || requirements[id] || detail?.requirementsText),
@@ -248,7 +370,10 @@ var fn = function () {
     return result;
   }
 
-  window.uipp_upgradePlanner = { resources, day, number, duration, snapshot, availability, simulate, readLevels, observe, candidates };
+  window.uipp_upgradePlanner = {
+    resources, day, number, duration, snapshot, availability, queueTimings, queueSlot, startEstimate,
+    simulate, readLevels, observe, candidates, productionGain
+  };
 };
 
 var script = document.createElement('script');

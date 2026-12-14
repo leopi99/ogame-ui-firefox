@@ -1,7 +1,6 @@
 // inject libs
 var libs = [
-  'lib/chartist.min.js',
-  'lib/dom-to-image.min.js'
+  'lib/chartist.min.js'
 ];
 libs.forEach(function (path) {
   var lib = document.createElement('script');
@@ -51,13 +50,6 @@ imgScript.parentNode.removeChild(imgScript);
 var userscript = function () {
   'use strict';
 
-  // window.config default values
-  window.config = window._getConfig();
-  window._setConfigTradeRate();
-  window._setConfigMyPlanets();
-  window._parseResearchTab();
-
-  window.config.features = window.config.features || {};
   var defaultFeatures = {
     alliance: true,
     charts: true,
@@ -75,11 +67,30 @@ var userscript = function () {
     topgeneral: true,
     topresearch: true
   };
-  for (var featureKey in defaultFeatures) {
-    if (typeof window.config.features[featureKey] !== 'boolean') {
-      window.config.features[featureKey] = defaultFeatures[featureKey];
+  window._initializeUippConfig = function () {
+    window.config = window._getConfig();
+    window.config.players ||= {};
+    window.config.universe ||= {};
+    window.config.inprog ||= {};
+    [
+      ['ogame-universe-speed', 'speed'],
+      ['ogame-universe-speed-fleet-peaceful', 'speedFleet']
+    ].forEach(function ([meta, key]) {
+      var value = Number(document.querySelector('meta[name="' + meta + '"]')?.content);
+      if (Number.isFinite(value) && value > 0) window.config.universe[key] = value;
+    });
+    window._setConfigTradeRate();
+    window._setConfigMyPlanets();
+    window._parseResearchTab();
+
+    window.config.features ||= {};
+    for (var featureKey in defaultFeatures) {
+      if (typeof window.config.features[featureKey] !== 'boolean') {
+        window.config.features[featureKey] = defaultFeatures[featureKey];
+      }
     }
-  }
+  };
+  window._initializeUippConfig();
 
   var features = window.config.features;
 
@@ -129,21 +140,10 @@ var userscript = function () {
   // Nearby Player
   window._addPlanetsNotes();
 
-  // Refresh universe data (config.players)
-  window._refreshUniverseData();
-
-  // Add historical point logger
-  window._logHistoryData();
-
-  // Tracking code
-  window._setupAnalytics();
-
   // Nearby Player
   window._addTabIdlePlayers();
   window._addTabNeighbors();
 
-  // Links
-  window._addLinkTabs();
 };
 
 // inject user script into the document

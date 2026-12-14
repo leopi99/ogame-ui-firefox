@@ -25,10 +25,13 @@ This extension improves the user interface by adding several features :
   - Statistices tab : look at all your planet's resources ticking in real time
   - Next recommended builds : know the ROI on your mines & build wisely
   - Pre-fill the solar satelite text field if you have negative energy
-  - See the daily server top/flop (biggest point increase/drop)
+  - Review previously saved scores and nearby players, where available
   - Fast deploy/transport icons when you hover your planets
-  - Add custom links in your left menu
-  - Adding nearby player addon
+  - Download production statistics as a PNG
+
+## Local data
+
+OGame UI++ reads the open game page and keeps its records in browser storage. The production PNG is generated and downloaded locally. Previously saved universe data remains available with its last saved date. Opening Nearby Idles can refresh its cache from the current universe’s public OGame API. Requests omit cookies and the referring page. The cache refreshes on demand according to the API’s update intervals. OGame itself connects to its servers during normal play.
 
 ## Errors
 ### QUOTA_EXCEEDED_ERR

@@ -1,6 +1,16 @@
 var fn = function () {
   'use strict';
 
+  window._appendSavedUniverseNotice = function ($wrapper) {
+    var timestamp = Number(window.config.lastPlayersUpdate);
+    var hasPlayers = Object.keys(window.config.players || {}).length > 0;
+    var text = window._translate(hasPlayers ? 'UNIVERSE_SAVED' : 'UNIVERSE_EMPTY');
+    if (hasPlayers && Number.isFinite(timestamp) && timestamp > 0) {
+      text += ' · ' + new Date(timestamp).toLocaleString(window._getUippLanguage());
+    }
+    $wrapper.append($('<p class="uipp-production-note">').text(text));
+  };
+
   window._getPlayerScoreTrend = function _getPlayerScoreTrend (playerId, type, minEntries, maxEntries) {
     minEntries = minEntries || 2;
     maxEntries = maxEntries || minEntries;

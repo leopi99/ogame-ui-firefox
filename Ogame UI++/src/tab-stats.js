@@ -16,7 +16,6 @@ var fn = function () {
         }
       }
 
-      window.uipp_analytics('uipp-tab-click', 'statistics');
 
       var worth = window.uipp_getResourcesWorth();
       var globalStats = {
@@ -115,11 +114,18 @@ var fn = function () {
         globalStats.planetCount++;
 
         // add planet stats html
+        var href = '#';
+        try {
+          var link = new URL(planet.href, location.href);
+          if (link.origin === location.origin && link.pathname.startsWith('/game/')) href = link.href;
+        } catch {
+          // A malformed saved link leaves the planet name visible.
+        }
         planetStatsHtml += [
           '<tr>',
           '<td style="max-width: 80px; overflow: hidden; text-overflow: ellipsis;">',
-          '<a href="' + planet.href + '">',
-          '<span class="uipp-stats-planet-name">' + planet.name + '</span><br>',
+          '<a href="' + window._escapeUippHtml(href) + '">',
+          '<span class="uipp-stats-planet-name">' + window._escapeUippHtml(planet.name) + '</span><br>',
           '<span style="vertical-align: -1px; opacity: .7;" class="uipp-stats-planet-coords" temp="' + planet.averageTemp + '">[' + planet.coords.join(':') + ']</span>',
           '</a>',
           '</td>',
@@ -366,7 +372,7 @@ var fn = function () {
             '<div style="float:left; width: 95px; text-align: left; padding-left: 1em; font-size: 10px; line-height: 1em">',
 
             fullInTop3.map(function (fullInEntry) {
-              return '<div style="font-size:9px;line-height:11px">' + fullInEntry.planet.name + '</div>';
+              return '<div style="font-size:9px;line-height:11px">' + window._escapeUippHtml(fullInEntry.planet.name) + '</div>';
             }).join(''),
 
             '</div>',
@@ -409,61 +415,27 @@ var fn = function () {
         '<tr><td style="height:10px"></td></tr>'
       ].join('') + planetStatsHtml;
 
-      planetStatsHtml += [
-        '<tr>',
-        '<td colspan="4" style="text-align:center;padding-top:15px" class="enhancement">',
-        '<span class="icon_nf icon_share" style="cursor:pointer;" onclick="_shareStats(this)"></span>',
-        '</td>',
-        '</tr>'
-      ].join('');
-
-      window._shareStats = function _shareStats (el) {
-        var $el = $(el);
-        var $parent = $el.parent();
-        var dateStr = new Date().toISOString().split('T')[0];
-        var text = [
-          window.config.universe.language + window.config.universe.number,
-          $('meta[name="ogame-player-name"]').attr('content'),
-          dateStr
-        ].join(' - ');
-        $parent.html([
-          '<div>' + text + '</div>',
-          '<div>' + window._translate('STATS_SHARE_CREDIT') + '</div>'
-        ].join(''));
-
-        $('.uipp-stats-planet-name').each(function (i) {
-          $(this).html('P' + (i + 1));
-        });
-        $('.uipp-stats-planet-coords').each(function () {
-          $(this).html($(this).attr('temp') + ' °C');
-        });
-
-        $('.uipp-selected-resources').css('display', 'none');
-        $('.storage-time').css('display', 'none');
-        $('.resources-in-flight').css('display', 'none');
-        $('.uipp-current-global-resources').css('display', 'none');
-        $('.uipp-current-resources').each(function () {
-          $(this).text($(this).attr('points') + ' ' + window._translate('POINTS').toLocaleLowerCase(window._getUippLanguage()));
-        });
-        $('.uipp-selected').removeClass('uipp-selected');
-
-        window._getScreenshotLink($('.uiEnhancementWindow .uipp-planet-stats')[0], function (err, link) {
-          if (err) {
-            return window.fadeBox(window._translate('STATS_SHARE_ERROR'), true);
-          }
-
-          window.fadeBox(window._translate('STATS_SHARE_SAVED'), false);
-          $parent.html(link);
-        });
-      };
-
       if (window.config.features.stats) {
         $wrapper.append($('<table class="uipp-table uipp-planet-stats">' + planetStatsHtml + '</table>'));
+        var $download = $('<button type="button" class="btn_blue uipp-download-stats">')
+          .text(window._translate('STATS_DOWNLOAD'))
+          .on('click', async function () {
+            this.disabled = true;
+            try {
+              await window._downloadStatsImage(myPlanets, globalStats.prod);
+            } catch {
+              window.fadeBox(window._translate('STATS_DOWNLOAD_ERROR'), true);
+            } finally {
+              this.disabled = false;
+            }
+          });
+        $wrapper.append($download);
       }
 
       // score charts
       var hasEnoughHistory = window._getPlayerScoreTrend($('[name=ogame-player-id]').attr('content'), 'g', 2).hasEnoughHistory;
-      if (hasEnoughHistory && window.config.features.charts) {
+      if (hasEnoughHistory && window.config.features.charts && window.config.players[$('[name=ogame-player-id]').attr('content')]) {
+        window._appendSavedUniverseNotice($wrapper);
         var playerId = $('[name=ogame-player-id]').attr('content');
         var current = window.config.players[playerId];
         var history = window.config.history[playerId];

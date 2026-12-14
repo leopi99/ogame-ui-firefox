@@ -7,6 +7,8 @@ var fn = function () {
   const quantity = value => Math.round(value).toLocaleString(window._getUippLanguage());
   const time = seconds => window._time(Math.ceil(seconds));
   const unknown = '—';
+  let updateOpenPlanner;
+  document.addEventListener('uipp-queue-timings', () => updateOpenPlanner?.());
 
   function date (seconds, now) {
     const when = new Date(now + Math.ceil(seconds) * 1000);
@@ -23,11 +25,31 @@ var fn = function () {
   function ready (result, now) {
     if (!Number.isFinite(result.seconds)) return blockers(result);
     if (result.seconds === 0) return t('READY_NOW');
-    return t('READY_AT', {
-      date: date(result.seconds, now),
-      time: time(result.seconds),
-      resource: resourceName(result.limiting)
+    const args = { date: date(result.seconds, now), time: time(result.seconds) };
+    if (!result.limiting) return t('READY_ON', args);
+    return t('READY_AT', { ...args, resource: resourceName(result.limiting) });
+  }
+
+  function slotText (slot, now) {
+    if (slot.status === 'busy') return t('SLOT_BUSY', { date: date(slot.seconds, now) });
+    if (slot.status === 'idle') return t('SLOT_IDLE', { date: date((slot.seenAt - now) / 1000, now) });
+    return t('SLOT_UNKNOWN');
+  }
+
+  function startText (seconds, slotKnown, now) {
+    return t(slotKnown ? 'START_AT' : 'START_IF_FREE', {
+      date: seconds === 0 ? t('NOW') : date(seconds, now)
     });
+  }
+
+  function timingLines (estimate, slot, now) {
+    const lines = [ready(estimate.ready, now), slotText(slot, now)];
+    if (Number.isFinite(estimate.seconds)) {
+      lines.push(startText(estimate.seconds, slot.status !== 'unknown', now));
+    } else if (Number.isFinite(estimate.ready.seconds)) {
+      lines.push(t('START_BLOCKED', { reason: blockers(estimate.atSlot) }));
+    }
+    return lines;
   }
 
   function finish (seconds, now) {
@@ -75,67 +97,92 @@ var fn = function () {
     return plan.unavailable || plan.requiredLevels.some(required => required.current !== null && required.current < required.level);
   }
 
-  function candidateStats (planet, plan, now, worth) {
-    const result = planner.availability(planet.balances, plan.costs);
-    const start = blocked(plan) || plan.inProgress ? Infinity : result.seconds;
+  function candidateStats (planet, plan, balances, slot, worth, planets, lifeformBonus) {
+    const estimate = planner.startEstimate(balances, plan.costs, slot.seconds);
+    const start = blocked(plan) || plan.inProgress ? Infinity : estimate.seconds;
     const end = plan.duration === null ? Infinity : start + plan.duration;
     const price = planner.resources.reduce((sum, resource) => sum + plan.costs[resource] * worth[resource], 0);
-    const gainWorth = plan.gain * worth[plan.mine];
-    const payback = gainWorth > 0 && price >= 0 ? price / gainWorth : Infinity;
-    const extra = Number.isFinite(end) && plan.gain !== null && !energyShortfall(plan) ?
-      plan.gain * Math.max(0, 7 * planner.day - end) : null;
+    const gain = planner.productionGain(planet, plan, planets, lifeformBonus);
+    const gainWorth = gain ? planner.resources.reduce((sum, resource) => sum + gain.totals[resource] * worth[resource], 0) : 0;
+    const payback = gainWorth > 0 && price >= 0 && !gain.partial ? price / gainWorth : Infinity;
+    const extraSeconds = gain && Number.isFinite(end) ? Math.max(0, 7 * planner.day - end) : null;
     return {
-      planet, plan, result, start, payback, extra,
-      extraWorth: extra === null || !Number.isFinite(worth[plan.mine]) ? -Infinity : extra * worth[plan.mine]
+      planet, plan, estimate, slot, start, payback, gain, extraSeconds,
+      extraWorth: extraSeconds === null || gain.partial ? -Infinity : extraSeconds * gainWorth
     };
   }
 
-  function addComparison (section, planets, now) {
+  function productionLabel (gain, seconds) {
+    if (!gain || seconds === null) return unknown;
+    const parts = planner.resources.filter(resource => gain.totals[resource] > 0)
+      .map(resource => '+' + quantity(gain.totals[resource] * seconds) + ' ' + resourceName(resource));
+    return (parts.join(' · ') || '0') + (gain.partial ? ' · ' + t('PARTIAL_OUTPUT') : '');
+  }
+
+  function addComparison (section, planets, getSlot) {
     section.append(element('h4', t('COMPARE')));
     const sort = element('select');
     option(sort, 'start', t('ORDER_READY'));
     option(sort, 'payback', t('ORDER_PAYBACK'));
     option(sort, 'extraWorth', t('ORDER_WEEK'));
     control(section, 'ORDER', sort);
-    const { grid, body } = table(['UPGRADE', 'COST', 'WHEN', 'PER_DAY', 'ENERGY', 'PAYBACK', 'WEEK']);
+    const lifeformBonus = element('input', undefined, { type: 'number', min: '0', step: 'any', value: '0' });
+    if (planets.some(planet => planet.plans.some(plan => plan.id >= 11200 && plan.globalProduction))) {
+      control(section, 'LIFEFORM_BONUS', lifeformBonus);
+    }
+    const { grid, body } = table(['UPGRADE', 'COST', 'TIMING', 'PER_DAY', 'ENERGY', 'PAYBACK', 'WEEK']);
     section.append(grid);
 
     const worth = window.uipp_getResourcesWorth();
-    const rows = planets.flatMap(planet => planet.plans.filter(plan => plan.mine)
-      .map(plan => candidateStats(planet, plan, now, worth)));
-    if (!rows.length) {
-      const cell = body.insertRow().insertCell();
-      cell.colSpan = 7;
-      cell.textContent = t('NO_MINES');
-    }
-
     function renderRows () {
-      if (!rows.length) return;
+      const now = Date.now();
+      const rows = planets.flatMap(planet => {
+        const balances = planner.snapshot(planet.resources, now, planet.isCurrent);
+        return planet.plans.filter(plan => plan.mine || plan.productionBonus)
+          .map(plan => candidateStats(planet, plan, balances, getSlot(planet, plan, now), worth, planets,
+            Math.max(0, lifeformBonus.valueAsNumber || 0)));
+      });
+      body.replaceChildren();
+      if (!rows.length) {
+        const cell = body.insertRow().insertCell();
+        cell.colSpan = 7;
+        cell.textContent = t('NO_MINES');
+        return;
+      }
+
       const score = row => sort.value === 'extraWorth' ? -row.extraWorth : row[sort.value];
       rows.sort((a, b) => score(a) - score(b) || a.start - b.start);
-      body.replaceChildren();
-      for (const { planet, plan, result, payback, extra } of rows) {
+      for (const { planet, plan, estimate, slot, payback, gain, extraSeconds } of rows) {
         const row = body.insertRow();
         const cost = planner.resources.map(resource => quantity(plan.costs[resource])).join(' / ');
-        const status = plan.inProgress ? t('IN_PROGRESS') : (blocked(plan) ? t('CHECK_REQUIREMENTS') : ready(result, now));
+        row.insertCell().textContent = planet.name + ' · ' + label(plan);
+        if (plan.globalProduction) row.cells[0].append(element('div', t('EMPIRE_OUTPUT')));
+        row.insertCell().textContent = (plan.estimatedCost ? '≈ ' : '') + cost;
+        const timing = row.insertCell();
+        if (plan.inProgress || blocked(plan)) {
+          timing.textContent = t(plan.inProgress ? 'IN_PROGRESS' : 'CHECK_REQUIREMENTS');
+        } else {
+          for (const line of timingLines(estimate, slot, now)) timing.append(element('div', line));
+        }
         const values = [
-          planet.name + ' · ' + label(plan),
-          (plan.estimatedCost ? '≈ ' : '') + cost,
-          status,
-          plan.gain === null ? unknown : '+' + quantity(plan.gain * planner.day) + ' ' + resourceName(plan.mine),
-          plan.energy === null ? unknown : '+' + quantity(plan.energy) + (energyShortfall(plan) ? ' · ' + t('ENERGY_SHORT') : ''),
+          productionLabel(gain, planner.day),
+          plan.energy === null || plan.energyBalance === null ? unknown :
+            (plan.energy > 0 ? '+' : '') + quantity(plan.energy) +
+            (plan.energyBalance < 0 || energyShortfall(plan) ? ' · ' + t('ENERGY_SHORT') : ''),
           Number.isFinite(payback) ? time(payback) : unknown,
-          extra === null ? unknown : '+' + quantity(extra) + ' ' + resourceName(plan.mine)
+          productionLabel(gain, extraSeconds)
         ];
         for (const value of values) row.insertCell().textContent = value;
       }
     }
     sort.addEventListener('change', renderRows);
+    lifeformBonus.addEventListener('input', renderRows);
     renderRows();
     section.append(element('p', t('COMPARISON_NOTE')));
+    return renderRows;
   }
 
-  function addRoutes (section, planets, now) {
+  function addRoutes (section, planets, getSlot) {
     section.append(element('h4', t('ROUTES')));
     const controls = element('div', undefined, { class: 'uipp-plan-controls' });
     section.append(controls);
@@ -186,30 +233,37 @@ var fn = function () {
       return plan.duration ?? (input.validity.valid && input.valueAsNumber > 0 ? input.valueAsNumber * 3600 : null);
     }
 
-    function writeRoute (body, title, balances, steps) {
+    function writeRoute (body, title, balances, steps, now) {
       const row = body.insertRow();
       row.insertCell().textContent = t(title);
       const stopped = steps.find(step => blocked(step) || step.inProgress);
+      const resourcesCell = row.insertCell();
+      const slotCell = row.insertCell();
+      const startCell = row.insertCell();
+      const finishCell = row.insertCell();
       if (stopped) {
-        row.insertCell().textContent = label(stopped) + ' · ' + t(stopped.inProgress ? 'IN_PROGRESS' : 'CHECK_REQUIREMENTS');
-        row.insertCell().textContent = unknown;
+        resourcesCell.textContent = label(stopped) + ' · ' + t(stopped.inProgress ? 'IN_PROGRESS' : 'CHECK_REQUIREMENTS');
         return null;
       }
 
       const result = planner.simulate(balances, steps);
-      const reachedGoal = result.index === steps.length - 1;
-      let startText;
-      if (!reachedGoal) {
-        startText = label(steps[result.index]) + ' · ' +
+      const step = steps[result.index];
+      if (result.index !== steps.length - 1) {
+        resourcesCell.textContent = label(step) + ' · ' +
           (Number.isFinite(result.start) ? t('DURATION_UNKNOWN') : blockers(result));
-      } else if (!Number.isFinite(result.start)) {
-        startText = blockers(result);
-      } else {
-        startText = result.start === 0 ? t('READY_NOW') : date(result.start, now) + ' · ' + time(result.start);
+        return null;
       }
-      row.insertCell().textContent = startText;
-      row.insertCell().textContent = reachedGoal && Number.isFinite(result.start) ? finish(result.finish, now) : unknown;
-      return reachedGoal && Number.isFinite(result.start) ? result : null;
+
+      resourcesCell.textContent = ready({ ...result.ready, seconds: result.ready.seconds + result.elapsed }, now);
+      slotCell.textContent = slotText(step.slot, now);
+      if (!Number.isFinite(result.start)) {
+        if (Number.isFinite(result.ready.seconds)) startCell.textContent = blockers(result);
+        return null;
+      }
+      const slotsKnown = steps.every(item => item.slot.status !== 'unknown');
+      startCell.textContent = startText(result.start, slotsKnown, now);
+      finishCell.textContent = finish(result.finish, now);
+      return result;
     }
 
     function renderRoutes () {
@@ -235,19 +289,21 @@ var fn = function () {
       else if (!goal.requirementsKnown) output.append(element('p', t('REQUIREMENTS_UNVERIFIED')));
       if (goal.requiredEnergy > 0) output.append(element('p', t('REQUIRED_ENERGY', { amount: quantity(goal.requiredEnergy) })));
 
-      const goalStep = { ...goal, duration: durationFor(goal, goalHours) };
-      const { grid, body } = table(['ROUTE', 'GOAL_START', 'GOAL_FINISH']);
+      const now = Date.now();
+      const balances = planner.snapshot(planet.resources, now, planet.isCurrent);
+      const goalStep = { ...goal, duration: durationFor(goal, goalHours), slot: getSlot(planet, goal, now) };
+      const { grid, body } = table(['ROUTE', 'GOAL_START', 'GOAL_SLOT', 'GOAL_LAUNCH', 'GOAL_FINISH']);
       output.append(grid);
-      const direct = writeRoute(body, 'SAVE', planet.balances, [goalStep]);
+      const direct = writeRoute(body, 'SAVE', balances, [goalStep], now);
       if (!mine) return;
       if (mine.gain === null || energyShortfall(mine)) {
         output.append(element('p', t(mine.gain === null ? 'GAIN_UNKNOWN' : 'ENERGY_SHORT_ROUTE')));
         return;
       }
 
-      const improved = writeRoute(body, 'UPGRADE_FIRST', planet.balances, [
-        { ...mine, duration: durationFor(mine, mineHours) }, goalStep
-      ]);
+      const improved = writeRoute(body, 'UPGRADE_FIRST', balances, [
+        { ...mine, duration: durationFor(mine, mineHours), slot: getSlot(planet, mine, now) }, goalStep
+      ], now);
       if (direct && improved) {
         const delta = Math.round(improved.start - direct.start);
         const difference = delta === 0 ? t('SAME_START') :
@@ -262,32 +318,49 @@ var fn = function () {
     goalHours.addEventListener('input', renderRoutes);
     mineHours.addEventListener('input', renderRoutes);
     updateGoals();
+    return renderRoutes;
   }
 
   function render (myPlanets) {
-    const now = Date.now();
     const current = window._getCurrentPlanetCoordinates().join(':');
     const isMoon = document.querySelector('meta[name=ogame-planet-type][content=moon]');
-    const planets = myPlanets.map(planet => ({
-      name: (planet.name ? planet.name + ' ' : '') + '[' + planet.coords.join(':') + ']',
-      balances: planner.snapshot(planet.resources, now, !isMoon && planet.coords.join(':') === current),
-      plans: planner.candidates(planet)
-    }));
+    const currentId = document.querySelector('meta[name=ogame-planet-id]')?.content;
+    const planets = myPlanets.map(planet => {
+      const coords = planet.coords.join(':');
+      const isCurrent = !isMoon && coords === current;
+      return {
+        ...planet,
+        id: isCurrent && currentId ? currentId : (planet.href?.match(/[?&]cp=(\d+)(?:[&#]|$)/)?.[1] || null),
+        name: (planet.name ? planet.name + ' ' : '') + '[' + coords + ']',
+        resources: planet.resources,
+        isCurrent,
+        plans: planner.candidates(planet)
+      };
+    });
     const section = element('section', undefined, { class: 'uipp-upgrade-planner' });
     section.append(element('h3', t('TITLE')));
+    updateOpenPlanner = null;
     if (!planets.length) {
       section.append(element('p', t('NO_DATA')));
       return section;
     }
 
-    addComparison(section, planets, now);
+    let timings = planner.queueTimings();
+    const getSlot = (planet, plan, now) => planner.queueSlot(timings, plan.id, planet.id, now);
+    const updateComparison = addComparison(section, planets, getSlot);
     const withGoals = planets.filter(planet => planet.plans.length);
-    if (withGoals.length) addRoutes(section, withGoals, now);
+    const updateRoutes = withGoals.length ? addRoutes(section, withGoals, getSlot) : null;
+    updateOpenPlanner = () => {
+      if (!section.isConnected) return;
+      timings = planner.queueTimings();
+      updateComparison();
+      updateRoutes?.();
+    };
     section.append(element('p', t('ASSUMPTIONS')));
     return section;
   }
 
-  window.uipp_upgradePlannerView = { render, ready, finish };
+  window.uipp_upgradePlannerView = { render, ready, finish, timingLines };
 };
 
 var script = document.createElement('script');

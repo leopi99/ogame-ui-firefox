@@ -3,6 +3,10 @@ var fn = function () {
   window._getConfig = getConfig;
   window._saveConfig = saveConfig;
   window._resetConfig = resetConfig;
+  window._escapeUippHtml = function (value) {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
+  };
   var playerId = $('[name=ogame-player-id]').attr('content');
 
   // window.config used to be stored in 'og-enhancements',

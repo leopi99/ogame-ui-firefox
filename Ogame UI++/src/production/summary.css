@@ -81,3 +81,29 @@
 .uipp-production-note:empty {
   display: none;
 }
+
+#universe-picker:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+#universe {
+  min-width: 0;
+  color: inherit;
+  background: inherit;
+  font: inherit;
+  border: 1px solid var(--production-border);
+}
+
+.uipp-production-note.uipp-production-stale {
+  color: inherit;
+  font-weight: 600;
+  border-inline-start: 2px solid #e8ab57;
+  padding-inline-start: 6px;
+}
+
+#snapshot:not([hidden]) {
+  margin-bottom: 10px;
+}

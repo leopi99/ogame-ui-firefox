@@ -6,83 +6,46 @@ var fn = function () {
 
     $('#menuTable').append($entry);
 
-    $entry.click(function () {
+    $entry.click(async function (event) {
+      event.preventDefault();
       var $wrapper = window._onMenuClick('idles');
       if (!$wrapper) return;
 
-      // make sure we are in the galaxy view, if not switch to it
-      if (document.body.id !== 'galaxy' && document.querySelector('#pageContent #galaxycomponent') !== null) {
-        localStorage.setItem('uipp_showNearbyPlayers', '1');
-
-        $('#menuTable > li > a').each(function () {
-          if (this.href && this.href.indexOf('galaxy') > 0) {
-            var $this = $(this);
-            setTimeout(function () {
-              $this.find('span').click();
-            },0);
-          }
-        });
-        
-      } else {
-        window.uipp_analytics('uipp-tab-click', 'idle-players');
-        showPlayers($wrapper);
+      var $status = $('<p class="uipp-production-note" role="status">').text(window._translate('IDLES_LOADING'));
+      $wrapper.append($status);
+      window._insertHtml($wrapper);
+      var snapshot = await window._loadNearbyIdles();
+      if (!$wrapper[0].isConnected) return;
+      var stamp = Number(snapshot.seenAt);
+      var messages = [];
+      if (Number.isFinite(stamp) && stamp > 0) {
+        messages.push(window._translate('IDLES_UPDATED') + ' · ' + new Date(stamp).toLocaleString(window._getUippLanguage()));
       }
+      if (snapshot.failed) messages.push(window._translate('IDLES_API_ERROR'));
+      $status.text(messages.join(' · '));
+      showPlayers($wrapper, snapshot);
     });
 
-    if (localStorage.getItem('uipp_showNearbyPlayers')) {
-      localStorage.removeItem('uipp_showNearbyPlayers');
-      setTimeout(function () { $entry.click(); }, 0);
-    }
-
-    function showPlayers ($wrapper) {
-      var myCoords = window._getCurrentPlanetCoordinates();
-
-      // finds nearby players by checking whether player is newbie or not
-      if ($('.planetlink.active').length > 0) {
-        myCoords = $('.planetlink.active').find('.planet-koords').text().replace('[', '').replace(']', '').split(':');
-      } else {
-        myCoords = $('.planetlink').find('.planet-koords').text().replace('[', '').replace(']', '').split(':');
-      }
-
-      myCoords[0] = parseInt(myCoords[0]);
-      myCoords[1] = parseInt(myCoords[1]);
-      myCoords[2] = parseInt(myCoords[2]);
-
-      /* Speed of large transporter */
-      window.config.combustionDrive = window.config.combustionDrive || 0;
-      var V = 7500 * (1 + 0.1 * window.config.combustionDrive);
-
-      var idles = [];
-      for (var playerId in window.config.players) {
-        var player = window.config.players[playerId];
-        if (player.status === 'i' || player.status === 'I') {
-          for (var i in player.planets) {
-            var planet = player.planets[i];
-            var dist = window.uipp_getDistance(planet.coords, myCoords);
-            var flightTime = window.uipp_getFlightTime(V, dist) * 2;
-            idles.push({
-              id: playerId,
-              name: player.name,
-              coords: planet.coords,
-              economyScore: player.economyScore,
-              militaryScore: player.militaryScore,
-              ships: player.ships,
-              flightTime: flightTime
-            });
-          }
-        }
-      }
+    function showPlayers ($wrapper, snapshot) {
+      var myCoords = window._getCurrentPlanetCoordinates().map(Number);
+      var speed = 7500 * (1 + 0.1 * (Number(window.config.combustionDrive) || 0));
+      var idles = snapshot.rows.map(function (row) {
+        var distance = window.uipp_getDistance(row.coords, myCoords, snapshot.universe);
+        var flightTime = window.uipp_getFlightTime(speed, distance, snapshot.universe) * 2;
+        return { ...row, flightTime };
+      });
 
       var $table = $([
-        '<table class="uipp-table">',
+        '<table class="uipp-table uipp-idles-table">',
         '<thead id="highscoreContent">',
         '<tr>',
-        '<th onclick="uipp_analytics(\'uipp-sort\', \'coordinates\');">' + window._translate('COORDINATES') + '</th>',
-        '<th onclick="uipp_analytics(\'uipp-sort\', \'flight-time\');" class="tooltip" title="' + window._translate('RETURN_TRIP_DURATION') + '"><img src="https://gf2.geo.gfsrv.net/cdna2/89624964d4b06356842188dba05b1b.gif" style="transform:scale(1.6);margin-bottom:-4px;"/></th>',
-        '<th onclick="uipp_analytics(\'uipp-sort\', \'economy-score\');"><span class="navButton uipp-score" id="economy"></span></th>',
-        '<th onclick="uipp_analytics(\'uipp-sort\', \'military-score\');"><span class="navButton uipp-score" id="fleet"></span></th>',
-        '<th onclick="uipp_analytics(\'uipp-sort\', \'player-name\');">' + window._translate('PLAYER') + '</th>',
-        '<th onclick="uipp_analytics(\'uipp-sort\', \'note\');">' + window._translate('NOTE') + '</th>',
+        '<th>' + window._translate('COORDINATES') + '</th>',
+        '<th class="uipp-idles-trip" scope="col" title="' + window._translate('IDLES_FLIGHT_HELP') + '">' +
+          window._translate('IDLES_ROUND_TRIP') + '</th>',
+        '<th scope="col" aria-label="' + window._translate('IDLES_ECONOMY_POINTS') + '"><span class="navButton uipp-score" id="economy"></span></th>',
+        '<th scope="col" aria-label="' + window._translate('IDLES_MILITARY_POINTS') + '"><span class="navButton uipp-score" id="fleet"></span></th>',
+        '<th>' + window._translate('PLAYER') + '</th>',
+        '<th>' + window._translate('NOTE') + '</th>',
         '<th>' + window._translate('ACTIONS') + '</th>',
         '</tr>',
         '</thead>',
@@ -95,108 +58,34 @@ var fn = function () {
 
         var td = '';
         td += '<td><a href="/game/index.php?page=ingame&component=galaxy&galaxy=' + idle.coords[0] + '&system=' + idle.coords[1] + '&position=' + idle.coords[2] + '">[' + idle.coords.join(':') + ']</a></td>';
-        td += '<td style="white-space:nowrap" data-value="' + idle.flightTime + '">' + window._time(idle.flightTime) + '</td>';
+        td += '<td style="white-space:nowrap" data-value="' + idle.flightTime + '">' + (Number.isFinite(idle.flightTime) ? window._time(idle.flightTime) : '—') + '</td>';
         td += '<td data-value="' + idle.economyScore + '"><a class="tooltip js_hideTipOnMobile" href="?page=highscore&searchRelId=' + idle.id + '&category=1&type=1" title="' + window._translate('ECONOMY_SCORE_LONG', {
           noBold: true,
           scoreEco: idle.economyScore
-        }) + '">' + window.uipp_scoreHumanReadable(idle.economyScore) + '</a></td>';
+        }) + '">' + (idle.economyScore == null ? '—' : window.uipp_scoreHumanReadable(idle.economyScore)) + '</a></td>';
         td += '<td class="tooltip js_hideTipOnMobile" data-value="' + idle.militaryScore + '" title="' + window._translate('MILITARY_SCORE_LONG', {
           noBold: true,
           scoreMilitary: idle.militaryScore,
           ships: (idle.ships ? idle.ships : '0')
-        }) + '" style="white-space: nowrap"><a href="?page=highscore&searchRelId=' + idle.id + '&category=1&type=3">' + window.uipp_scoreHumanReadable(idle.militaryScore) + ' (' + window.uipp_scoreHumanReadable(idle.ships ? idle.ships : '0') + ')</a></td>';
-        td += '<td class="tooltip js_hideTipOnMobile" title="' + idle.name + '">' + idle.name + '</td>';
-        td += '<td style="width: 260px"><input value="' + (window.config && window.config.planetNotes && window.config.planetNotes[idle.coords[0] + ':' + idle.coords[1] + ':' + idle.coords[2]] ? window.config.planetNotes[idle.coords[0] + ':' + idle.coords[1] + ':' + idle.coords[2]] : '') + '" onkeyup="_editNote(' + idle.coords[0] + ',' + idle.coords[1] + ',' + idle.coords[2] + ',this.value);return false;" style="width:96.5%;" type="text"/></td>';
+        }) + '" style="white-space: nowrap"><a href="?page=highscore&searchRelId=' + idle.id + '&category=1&type=3">' + (idle.militaryScore == null ? '—' : window.uipp_scoreHumanReadable(idle.militaryScore)) +
+          (idle.ships == null ? '' : ' (' + window.uipp_scoreHumanReadable(idle.ships) + ')') + '</a></td>';
+        td += '<td class="tooltip js_hideTipOnMobile" title="' + window._escapeUippHtml(idle.name) + '">' + window._escapeUippHtml(idle.name) + '</td>';
+        td += '<td style="width: 260px"><input value="' + window._escapeUippHtml(window.config.planetNotes?.[idle.coords.join(':')]) + '" onkeyup="_editNote(' + idle.coords[0] + ',' + idle.coords[1] + ',' + idle.coords[2] + ',this.value);return false;" style="width:96.5%;" type="text"/></td>';
         td += '<td>' +
           '<a href="javascript:void(0);" onclick="_toggleIgnorePlanet(' + idle.coords[0] + ',' + idle.coords[1] + ',' + idle.coords[2] + ')"><span class="icon icon_against"></span></a>&nbsp;' +
           '<a href="?page=fleet1&galaxy=' + idle.coords[0] + '&system=' + idle.coords[1] + '&position=' + idle.coords[2] + '&type=1&mission=1" ' +
-          'onclick="$(this).find(\'.icon\').removeClass(\'icon_fastforward\').addClass(\'icon_checkmark\');uipp_analytics(\'uipp-attack-idle\', 1);" ' +
+          'onclick="$(this).find(\'.icon\').removeClass(\'icon_fastforward\').addClass(\'icon_checkmark\');" ' +
           'target="_blank"><span class="icon icon_fastforward"></span></a></td>';
         tr += td + '</tr>';
         if (window.config && window.config.ignoredPlanets && window.config.ignoredPlanets[idle.coords[0] + ':' + idle.coords[1] + ':' + idle.coords[2]]) {
           tr = $(tr).addClass('ignore').wrapAll('<div>').parent().html();
         }
 
-        if (!isNaN(Number(idle.militaryScore))) {
-          tbody += tr;
-        }
+        tbody += tr;
       });
       $table.find('tbody').append(tbody);
 
-      var $filterBar = $([
-        '<div class="uipp-filterbar" id="highscoreContent">',
-
-        // flight duration filters
-        '<span data-filter="flight-time">',
-        '<img src="https://gf2.geo.gfsrv.net/cdna2/89624964d4b06356842188dba05b1b.gif"/>',
-        [
-          [null, 1800, '<30m'],
-          [null, 3600, '<1h'],
-          [null, 2 * 3600, '<2h'],
-          [null, 5 * 3600, '<5h'],
-          [null, 8 * 3600, '<8h'],
-          [8 * 3600, null, '>8h'],
-        ].map(function (filter) {
-          return [
-            '<div class="uipp-filter" ',
-            'onclick="filterTable(\'flight-time\', ' + filter[0] + ', ' + filter[1] + ');"',
-            'data-attr="flight-time" data-min="' + filter[0] + '" data-max="' + filter[1] + '"',
-            '>' + filter[2] + '</div>'
-          ].join('');
-        }).join(''),
-        '</span>',
-
-        // economy score filters
-        '<span data-filter="economy-score">',
-        '<span class="navButton uipp-score" id="economy" style="margin: -25px -18px -19px 20px; transform: scale(0.33);"></span>',
-        [
-          [0, 0, '0'],
-          [1, null, '>0'],
-          [1e2, null, '>100'],
-          [1e3, null, '>1k'],
-          [1e4, null, '>10k'],
-          [1e5, null, '>100k'],
-          [1e6, null, '>1M']
-        ].map(function (filter) {
-          return [
-            '<div class="uipp-filter" ',
-            'onclick="filterTable(\'economy-score\', ' + filter[0] + ', ' + filter[1] + ');"',
-            'data-attr="economy-score" data-min="' + filter[0] + '" data-max="' + filter[1] + '"',
-            '>' + filter[2] + '</div>'
-          ].join('');
-        }).join(''),
-        '</span>',
-
-        // military score filters
-        '<span data-filter="military-score">',
-        '<span class="navButton uipp-score" id="fleet" style="margin: -25px -18px -19px 20px; transform: scale(0.33);"></span>',
-        [
-          [0, 0, '0'],
-          [1, null, '>0']
-        ].map(function (filter) {
-          return [
-            '<div class="uipp-filter" ',
-            'onclick="filterTable(\'military-score\', ' + filter[0] + ', ' + filter[1] + ');"',
-            'data-attr="military-score" data-min="' + filter[0] + '" data-max="' + filter[1] + '"',
-            '>' + filter[2] + '</div>'
-          ].join('');
-        }).join(''),
-        '</span>',
-
-        '</div>'
-      ].join(''));
-
-      $wrapper.append($filterBar);
-
-      // persistent filters
-      window.config.idleFilters = window.config.idleFilters || {
-        'flight-time': [null, 5 * 3600],
-        'economy-score': [1, null]
-      };
-      for (var key in window.config.idleFilters) {
-        window.filterTable(key, window.config.idleFilters[key][0], window.config.idleFilters[key][1], $table, $filterBar);
-      }
-
+      $wrapper.append(buildFilters($table[0]));
       $wrapper.append($table);
 
 
@@ -250,48 +139,75 @@ var fn = function () {
         });
       }
 
-      window._insertHtml($wrapper);
     }
 
-    window.filterTable = function filterTable (attribute, minValue, maxValue, $table, $filterBar) {
-      if (!$table || !$table.length) {
-        $table = $('.uipp-table');
-      }
-      if (!$filterBar || !$filterBar.length) {
-        $filterBar = $('.uipp-filterbar');
-      }
+    function buildFilters (table) {
+      var t = window._translate;
+      var filters = [
+        ['flight-time', 'IDLES_ROUND_TRIP', 'IDLES_FLIGHT_HELP', [
+          [null, 1800, '≤30m'], [null, 3600, '≤1h'], [null, 7200, '≤2h'],
+          [null, 18000, '≤5h'], [null, 28800, '≤8h'], [28800, null, '≥8h']
+        ]],
+        ['economy-score', 'IDLES_ECONOMY_POINTS', 'IDLES_ECONOMY_HELP', [
+          [0, 0, '0'], [1, null, '>0'], [100, null, '≥100'], [1000, null, '≥1k'],
+          [10000, null, '≥10k'], [100000, null, '≥100k'], [1000000, null, '≥1M']
+        ]],
+        ['military-score', 'IDLES_MILITARY_POINTS', 'IDLES_MILITARY_HELP', [
+          [0, 0, '0'], [1, null, '>0']
+        ]]
+      ];
+      var selected = (window.config.idleFilters ||= { 'flight-time': [null, 18000], 'economy-score': [1, null] });
+      var bar = document.createElement('div');
+      bar.className = 'uipp-filterbar';
+      var controls = [];
 
-      window.config.idleFilters[attribute] = [minValue, maxValue];
-      window._saveConfig();
+      for (var [key, title, help, ranges] of filters) {
+        const attribute = key;
+        var group = document.createElement('fieldset');
+        group.className = 'uipp-filter-group';
+        var legend = document.createElement('legend');
+        legend.textContent = t(title);
+        var description = document.createElement('p');
+        description.textContent = t(help);
+        var options = document.createElement('div');
+        options.className = 'uipp-filter-options';
+        group.append(legend, description, options);
+        bar.append(group);
 
-      $filterBar.find('[data-filter="' + attribute + '"] .uipp-filter').removeClass('active');
-      $filterBar.find(
-        '.uipp-filter[data-attr="' + attribute + '"][data-min="' + minValue + '"][data-max="' + maxValue + '"]'
-      ).addClass('active');
-
-      minValue = minValue == null ? -Infinity : minValue;
-      maxValue = maxValue == null ? Infinity : maxValue;
-
-      $table.find('tr[data-filter-' + attribute + ']').each(function () {
-        var $row = $(this);
-        var attributes = '';
-        for (var i in this.attributes) {
-          attributes += this.attributes[i].name || '';
+        for (const [min, max, label] of ranges) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'uipp-filter';
+          button.textContent = label;
+          button.addEventListener('click', function () {
+            selected[attribute] = [min, max];
+            window._saveConfig();
+            applyFilters();
+          });
+          controls.push({ button, attribute, min, max });
+          options.append(button);
         }
+      }
 
-        var value = Number($row.attr('data-filter-' + attribute));
-        if (value < minValue || value > maxValue) {
-          $row.css('display', 'none');
-          $row.attr('data-active-filter-' + attribute, 'yes');
-        } else {
-          $row.attr('data-active-filter-' + attribute, null);
-          attributes = attributes.replace('data-active-filter-' + attribute, '');
-          if (attributes.indexOf('data-active-filter') === -1) {
-            $row.css('display', 'table-row');
-          }
+      function applyFilters () {
+        for (const { button, attribute, min, max } of controls) {
+          const range = selected[attribute];
+          button.setAttribute('aria-pressed', String(range?.[0] === min && range?.[1] === max));
         }
-      });
-    };
+        for (const row of table.tBodies[0].rows) {
+          row.hidden = filters.some(([attribute]) => {
+            const range = selected[attribute];
+            if (!range) return false;
+            const value = Number(row.getAttribute('data-filter-' + attribute));
+            return value < (range[0] ?? -Infinity) || value > (range[1] ?? Infinity);
+          });
+        }
+      }
+
+      applyFilters();
+      return bar;
+    }
+
   };
 };
 

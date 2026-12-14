@@ -2,8 +2,11 @@
   'use strict';
 
   const keyPrefix = 'production:';
+  const staleAfter = 15 * 60 * 1000;
   const strings = {
     it: {
+      universe: 'Universo',
+      stale: 'Rilevazione non recente',
       title: 'Costruzioni e ricerche',
       waiting: 'Apri la pagina Riepilogo o Panoramica produzione di OGame per leggere i lavori visibili.',
       noActive: 'Nessuna costruzione o ricerca in corso secondo l’ultima lettura.',
@@ -21,6 +24,8 @@
       day: 'g'
     },
     en: {
+      universe: 'Universe',
+      stale: 'Stale snapshot',
       title: 'Construction and research',
       waiting: 'Open OGame’s Overview or Production Overview to read the visible jobs.',
       noActive: 'No construction or research in progress based on the last snapshot.',
@@ -38,6 +43,8 @@
       day: 'd'
     },
     fr: {
+      universe: 'Univers',
+      stale: 'Relevé ancien',
       title: 'Constructions et recherches',
       waiting: 'Ouvrez la Vue générale ou l’Aperçu de la production dans OGame pour consulter les travaux visibles.',
       noActive: 'Aucune construction ni recherche en cours lors du dernier relevé.',
@@ -55,6 +62,8 @@
       day: 'j'
     },
     de: {
+      universe: 'Universum',
+      stale: 'Veralteter Stand',
       title: 'Bau und Forschung',
       waiting: 'Öffne in OGame die Übersicht oder die Produktionsübersicht, um die sichtbaren Aufträge zu erfassen.',
       noActive: 'Beim letzten Abruf waren keine Bau- oder Forschungsaufträge in Arbeit.',
@@ -72,6 +81,8 @@
       day: 'T'
     },
     es: {
+      universe: 'Universo',
+      stale: 'Lectura antigua',
       title: 'Construcciones e investigaciones',
       waiting: 'Abre la Visión general o el Resumen de producción de OGame para consultar los trabajos visibles.',
       noActive: 'Según la última lectura, no hay construcciones ni investigaciones en curso.',
@@ -89,6 +100,8 @@
       day: 'd'
     },
     tr: {
+      universe: 'Evren',
+      stale: 'Eski kayıt',
       title: 'İnşaat ve araştırma',
       waiting: 'Görünen işleri kaydetmek için OGame’de Genel Bakış veya Üretim Özeti sayfasını açın.',
       noActive: 'Son kontrole göre devam eden inşaat veya araştırma yok.',
@@ -106,6 +119,8 @@
       day: 'g'
     },
     pl: {
+      universe: 'Uniwersum',
+      stale: 'Nieaktualny odczyt',
       title: 'Budowa i badania',
       waiting: 'Otwórz Podgląd lub Przegląd produkcji w OGame, aby odczytać widoczne zadania.',
       noActive: 'Według ostatniego odczytu nie trwa żadna budowa ani badanie.',
@@ -159,7 +174,7 @@
       .map(([, record]) => record);
   }
 
-  function render (container, records, locale, emptyMessage) {
+  function render (container, records, locale, emptyMessage, { showStale = false } = {}) {
     const t = language(locale);
     container.replaceChildren(node('h2', t.title, 'uipp-production-heading'));
     if (!records.length) {
@@ -172,6 +187,7 @@
     );
     const list = node('ul', '', 'uipp-production-list');
     const countdowns = [];
+    const observations = [];
     for (const record of entries) {
       const item = node('li', '', 'uipp-production-item');
       const heading = node('div', '', 'uipp-production-row');
@@ -188,13 +204,22 @@
         heading.append(clock);
         countdowns.push({ endAt: record.endAt, clock, item });
       }
-      item.append(node('p', t.observed + ' ' + dateLabel(record.seenAt, locale), 'uipp-production-note'));
+      const observed = t.observed + ' ' + dateLabel(record.seenAt, locale);
+      const note = node('p', observed, 'uipp-production-note');
+      if (showStale) observations.push({ note, observed, seenAt: record.seenAt });
+      item.append(note);
       list.append(item);
     }
     container.append(list);
 
     // A view-only clock based on the saved end time. It does not read the game.
     function tick (now = Date.now()) {
+      for (const { note, observed, seenAt } of observations) {
+        const stale = now - seenAt >= staleAfter;
+        const text = stale ? observed + ' · ' + t.stale : observed;
+        if (note.textContent !== text) note.textContent = text;
+        note.classList.toggle('uipp-production-stale', stale);
+      }
       const next = countdowns.find(entry => entry.endAt > now);
       for (const entry of countdowns) {
         const left = entry.endAt - now;
@@ -207,5 +232,5 @@
     return tick;
   }
 
-  globalThis.uippProduction = { keyPrefix, language, fromStorage, render };
+  globalThis.uippProduction = { keyPrefix, language, fromStorage, render, dateLabel, staleAfter };
 })();

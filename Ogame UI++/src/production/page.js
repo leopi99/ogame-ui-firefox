@@ -18,6 +18,8 @@
   let clock = null;
   let latestRead = 0;
   let refreshSeenAt = false;
+  let queueTimingsPending = true;
+  let pendingWrite = Promise.resolve();
 
   const focused = () => document.visibilityState === 'visible' && document.hasFocus();
   const meta = name => document.querySelector('meta[name="' + name + '"]')?.content;
@@ -146,6 +148,24 @@
     clock = null;
   }
 
+  function publishQueueTimings (values, scope) {
+    const prefix = keyPrefix + scope + ':';
+    const timings = Object.create(null);
+    for (const [key, record] of Object.entries(values)) {
+      if (key.startsWith(prefix) && Number.isFinite(record?.seenAt) &&
+          (record.endAt === null || Number.isFinite(record.endAt))) {
+        timings[key.slice(prefix.length)] = { endAt: record.endAt, seenAt: record.seenAt };
+      }
+    }
+
+    // The planner runs in the page world. Expose only this account's timing data.
+    const payload = JSON.stringify(timings);
+    if (document.documentElement.getAttribute('data-uipp-queue-timings') !== payload) {
+      document.documentElement.setAttribute('data-uipp-queue-timings', payload);
+      document.dispatchEvent(new Event('uipp-queue-timings'));
+    }
+  }
+
   async function refresh () {
     if (!focused()) return;
     const playerId = numericId(meta('ogame-player-id'));
@@ -169,12 +189,20 @@
     refreshSeenAt = false;
     try {
       if (Object.keys(writes).length) {
-        await browser.storage.local.set(writes);
+        queueTimingsPending = true;
+        const write = pendingWrite.then(() => browser.storage.local.set(writes));
+        pendingWrite = write.catch(() => {});
+        await write;
         for (const [key, signature] of nextSignatures) signatures.set(key, signature);
+      } else if (queueTimingsPending) {
+        await pendingWrite;
       }
-      if (!panel || !focused() || id !== latestRead || !panel.isConnected) return;
+      if ((!panel && !queueTimingsPending) || !focused() || id !== latestRead) return;
       const values = await browser.storage.local.get(null);
-      if (!focused() || id !== latestRead || !panel.isConnected) return;
+      if (!focused() || id !== latestRead) return;
+      publishQueueTimings(values, scope);
+      queueTimingsPending = false;
+      if (!panel?.isConnected) return;
       stopClock();
       const tick = render(panel, fromStorage(values).filter(record => record.scope === scope), locale);
       if (tick()) {
@@ -230,6 +258,7 @@
       });
       watching = true;
       refreshSeenAt = true;
+      queueTimingsPending = true;
       schedule();
     }
   }

@@ -12,10 +12,14 @@ var fn = function () {
 
     var resNames = planner.resources;
     var missingResources = {};
+    var updateTiming;
+    var closeTimingPanel;
+    document.addEventListener('uipp-queue-timings', function () { updateTiming?.(); });
 
     var element = '#technologydetails_content .content';
 
     window._enhanceOnceOnDomChange (element, function () {
+      closeTimingPanel?.();
       var costs = {};
       var $detail = $(this).closest('#technologydetails');
       if (!$detail.length) $detail = $('#technologydetails');
@@ -37,7 +41,7 @@ var fn = function () {
 
         if (window.config.features.missingresources) {
           _addRessourceCountHelper($costs);
-          _addProductionBuildableInTextHelper($detail, balances, costs, now);
+          _showTimingPanel(this, $detail, costs);
         }
 
         // for non-commanders only
@@ -84,19 +88,93 @@ var fn = function () {
       }) + '</li>');
     }
 
-    function _addProductionBuildableInTextHelper ($detail, balances, costs, now) {
+    function _showTimingPanel (content, $detail, costs) {
       if ($detail.find('#build_amount, .build_amount').length) return;
-      var $list = $detail.find('.information > ul').first();
-      $list.find('.uipp-upgrade-estimate').remove();
+      var menu = document.getElementById('menuTable');
+      if (!menu) return;
+      var wrapper = content.closest('#technologydetails_wrapper') || content.closest('#technologydetails_content');
+      var technologyId = Number($detail.attr('data-technology-id'));
+      var duration = planner.duration($detail.find('.build_duration time').attr('datetime'));
+      var view = window.uipp_upgradePlannerView;
+      var panel = document.createElement('section');
+      panel.className = 'uipp-upgrade-estimates';
+      panel.hidden = true;
+      var title = document.createElement('h3');
+      title.textContent = window._translate('PLAN_TIMING');
+      var list = document.createElement('ul');
+      panel.append(title, list);
 
-      var result = planner.availability(balances, costs);
-      var text = window.uipp_upgradePlannerView.ready(result, now);
-      $list.append($('<li class="enhancement uipp-upgrade-estimate">').text(text));
-      var time = planner.duration($detail.find('.build_duration time').attr('datetime'));
-      if (time !== null && Number.isFinite(result.seconds)) {
-        $list.append($('<li class="enhancement uipp-upgrade-estimate">')
-          .text(window.uipp_upgradePlannerView.finish(result.seconds + time, now)));
+      function placePanel () {
+        if (panel.hidden) return;
+        var bounds = menu.getBoundingClientRect();
+        var gap = 8;
+        var availableWidth = Math.floor(bounds.left) - 2 * gap;
+        var docked = availableWidth >= 160;
+        var width = docked ? Math.min(232, availableWidth) : bounds.width;
+        panel.classList.toggle('uipp-upgrade-estimates-docked', docked);
+        panel.style.width = width + 'px';
+
+        if (docked) {
+          var top = Math.max(gap, Math.min(bounds.top, window.innerHeight - 160));
+          panel.style.setProperty('--uipp-estimates-top', top + 'px');
+          panel.style.left = Math.floor(bounds.left) - width - gap + 'px';
+          if (panel.parentElement !== document.body) document.body.append(panel);
+        } else if (menu.nextElementSibling !== panel) {
+          menu.after(panel);
+        }
       }
+
+      function syncVisibility () {
+        if (!menu.isConnected || !wrapper.isConnected || !wrapper.contains(content)) {
+          closeTimingPanel();
+          return;
+        }
+        panel.hidden = !menu.offsetWidth || !wrapper.offsetHeight || !content.getClientRects().length ||
+          getComputedStyle(content).visibility !== 'visible';
+        placePanel();
+      }
+
+      // The game can hide the details without clearing their markup.
+      var changes = new MutationObserver(syncVisibility);
+      for (var node = content; node !== wrapper.parentElement; node = node.parentElement) {
+        changes.observe(node, { childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+      }
+      changes.observe(wrapper.parentElement, { childList: true });
+      var size = new ResizeObserver(syncVisibility);
+      size.observe(wrapper);
+      size.observe(menu);
+      window.addEventListener('resize', syncVisibility);
+      window.addEventListener('scroll', placePanel, { passive: true });
+
+      closeTimingPanel = function () {
+        changes.disconnect();
+        size.disconnect();
+        window.removeEventListener('resize', syncVisibility);
+        window.removeEventListener('scroll', placePanel);
+        panel.remove();
+        updateTiming = null;
+        closeTimingPanel = null;
+      };
+      syncVisibility();
+
+      updateTiming = function () {
+        var now = Date.now();
+        var planetId = document.querySelector('meta[name=ogame-planet-id]')?.content;
+        var slot = planner.queueSlot(planner.queueTimings(), technologyId, planetId, now);
+        var estimate = planner.startEstimate(planner.snapshot(resources, now, true), costs, slot.seconds);
+        var tile = document.querySelector('.technology[data-technology="' + technologyId + '"]');
+        var unavailable = tile?.dataset.status === 'off' || tile?.classList.contains('off');
+        var lines = technologyId > 0 && !unavailable ? view.timingLines(estimate, slot, now) : [view.ready(estimate.ready, now)];
+        if (!unavailable && duration !== null && Number.isFinite(estimate.seconds)) {
+          lines.push(view.finish(estimate.seconds + duration, now));
+        }
+        list.replaceChildren(...lines.map(function (line) {
+          var item = document.createElement('li');
+          item.textContent = line;
+          return item;
+        }));
+      }
+      updateTiming();
     }
 
     function _addProductionMaximumBuildableTextHelper (costs, balances) {

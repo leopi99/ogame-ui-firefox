@@ -81,7 +81,7 @@ var fn = function () {
               planet.coords[0] + '&system=' + planet.coords[1] + '&position=' + planet.coords[2] + '">',
               planet.coords[0] + ':' + planet.coords[1] + ':' + planet.coords[2],
               '</a>] ',
-              planet.name,
+              window._escapeUippHtml(planet.name),
               '</li>'
             ].join('');
           }).join(''),

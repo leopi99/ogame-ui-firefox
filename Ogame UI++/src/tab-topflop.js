@@ -12,8 +12,8 @@ var fn = function () {
     $menuEntry.click(function () {
       var $wrapper = window._onMenuClick('topflop');
       if (!$wrapper) return;
+      window._appendSavedUniverseNotice($wrapper);
 
-      window.uipp_analytics('uipp-tab-click', 'topflop');
 
       var N_ENTRIES = 15;
       var PLAYER_POOL = window.config.history;
@@ -84,7 +84,7 @@ var fn = function () {
                 window.config.players[entry.playerId] ? ('(' + window.config.players[entry.playerId][scoreType.replace('Score', 'Position')] + ')') : '',
                 '</td>',
                 '<td>',
-                ((window.config.players[entry.playerId] || {}).name || window._translate('DELETED_PLAYER')),
+                window._escapeUippHtml(window.config.players[entry.playerId]?.name || window._translate('DELETED_PLAYER')),
                 '</td>',
                 '<td>',
                 window.uipp_scoreHumanReadable(entry.current),

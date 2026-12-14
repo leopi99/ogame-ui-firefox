@@ -15,7 +15,7 @@ var fn = function () {
 
     var alliancePlayers = [];
     var myPlayerId = $('[name=ogame-player-id]').attr('content');
-    var myAllianceId = window.config.players[myPlayerId].alliance;
+    var myAllianceId = window.config.players[myPlayerId]?.alliance;
     for (var key in window.config.players) {
       var player = window.config.players[key];
       player.id = key;
@@ -49,7 +49,7 @@ var fn = function () {
       alliancePlayers.map(function (alliancePlayer) {
         return [
           '<tr>',
-          '<td id="player-id-' + alliancePlayer.id + '" class="' + ($('[name=ogame-player-id]').attr('content') === alliancePlayer.id ? 'enhancement' : '') + '">' + alliancePlayer.name + '</td>',
+          '<td id="player-id-' + alliancePlayer.id + '" class="' + ($('[name=ogame-player-id]').attr('content') === alliancePlayer.id ? 'enhancement' : '') + '">' + window._escapeUippHtml(alliancePlayer.name) + '</td>',
           '<td data-value="' + alliancePlayer.globalScore + '">', window.uipp_scoreHumanReadable(alliancePlayer.globalScore) + '</td>',
           '<td data-value="' + window._getPlayerScoreTrend(alliancePlayer.id, 'g').n + '">' + window._getPlayerScoreTrend(alliancePlayer.id, 'g').html + '</td>',
           '<td data-value="' + alliancePlayer.militaryScore + '">', window.uipp_scoreHumanReadable(alliancePlayer.militaryScore) + '</td>',

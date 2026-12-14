@@ -7,8 +7,8 @@ var fn = function () {
     $neighboursEntry.click(function () {
       var $wrapper = window._onMenuClick('neighbours');
       if (!$wrapper) return;
+      window._appendSavedUniverseNotice($wrapper);
 
-      window.uipp_analytics('uipp-tab-click', 'nearby-neighbors');
 
       // keeps player coordinates
       var myCoords = new Array(3);
@@ -65,8 +65,8 @@ var fn = function () {
           scoreMilitary: neighbour.militaryScore,
           ships: (neighbour.ships ? neighbour.ships : '0')
         }) + '" style="white-space:nowrap" data-value="' + neighbour.militaryScore + '"><a href="?page=highscore&searchRelId=' + neighbour.id + '&category=1&type=3">' + window.uipp_scoreHumanReadable(neighbour.militaryScore) + ' (' + window.uipp_scoreHumanReadable(neighbour.ships ? neighbour.ships : '0') + ')</a></td>';
-        td += '<td class="tooltip js_hideTipOnMobile" title="' + neighbour.name + '"><span class="' + (playerName === neighbour.name ? 'enhancement' : '') + '">' + neighbour.name + '</span></td>';
-        td += '<td width="100%"><input value="' + (window.config && window.config.planetNotes && window.config.planetNotes[neighbour.coords[0] + ':' + neighbour.coords[1] + ':' + neighbour.coords[2]] ? window.config.planetNotes[neighbour.coords[0] + ':' + neighbour.coords[1] + ':' + neighbour.coords[2]] : '') + '" onkeyup="_editNote(' + neighbour.coords[0] + ',' + neighbour.coords[1] + ',' + neighbour.coords[2] + ',this.value);return false;" style="width:96.5%;" type="text"/></td>';
+        td += '<td class="tooltip js_hideTipOnMobile" title="' + window._escapeUippHtml(neighbour.name) + '"><span class="' + (playerName === neighbour.name ? 'enhancement' : '') + '">' + window._escapeUippHtml(neighbour.name) + '</span></td>';
+        td += '<td width="100%"><input value="' + window._escapeUippHtml(window.config.planetNotes?.[neighbour.coords.join(':')]) + '" onkeyup="_editNote(' + neighbour.coords[0] + ',' + neighbour.coords[1] + ',' + neighbour.coords[2] + ',this.value);return false;" style="width:96.5%;" type="text"/></td>';
         td += '<td>' +
           '<a href="javascript:void(0);" onclick="_toggleIgnorePlanet(' + neighbour.coords[0] + ',' + neighbour.coords[1] + ',' + neighbour.coords[2] + ')"><span class="icon icon_against"></span></a>&nbsp;' +
           '<a href="?page=fleet1&galaxy=' + neighbour.coords[0] + '&system=' + neighbour.coords[1] + '&position=' + neighbour.coords[2] + '&type=1&mission=1" ' +
