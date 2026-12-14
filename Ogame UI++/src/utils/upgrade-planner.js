@@ -313,6 +313,29 @@ var fn = function () {
     return measured ? { totals, partial } : null;
   }
 
+  function energyShortfall (plan) {
+    return plan.energy !== null && plan.energy > 0 && plan.energyBalance !== null && plan.energy > plan.energyBalance;
+  }
+
+  function blocked (plan) {
+    return plan.unavailable || plan.requiredLevels.some(required => required.current !== null && required.current < required.level);
+  }
+
+  function compareProduction (planet, plan, { balances, slot, worth, planets, lifeformBonus }) {
+    const estimate = startEstimate(balances, plan.costs, slot.seconds);
+    const start = blocked(plan) || plan.inProgress ? Infinity : estimate.seconds;
+    const end = plan.duration === null ? Infinity : start + plan.duration;
+    const price = resources.reduce((sum, resource) => sum + plan.costs[resource] * worth[resource], 0);
+    const gain = productionGain(planet, plan, planets, lifeformBonus);
+    const gainWorth = gain ? resources.reduce((sum, resource) => sum + gain.totals[resource] * worth[resource], 0) : 0;
+    const payback = gainWorth > 0 && price >= 0 && !gain.partial ? price / gainWorth : Infinity;
+    const extraSeconds = gain && Number.isFinite(end) ? Math.max(0, 7 * day - end) : null;
+    return {
+      planet, plan, estimate, slot, start, payback, gain, extraSeconds,
+      extraWorth: extraSeconds === null || gain.partial ? -Infinity : extraSeconds * gainWorth
+    };
+  }
+
   function canPlan (id) {
     return (id > 0 && id < 200) || (id >= 11000 && id < 15000);
   }
@@ -519,7 +542,7 @@ var fn = function () {
   window.uipp_upgradePlanner = {
     resources, day, number, duration, snapshot, trackAmount, availability, queueTimings, queueSlot, startEstimate,
     simulate, timeline, readLevels, observe, candidates, productionGain, goalIds, maxGoalLevel, knownLevel,
-    goalPath, defenseOptions
+    goalPath, defenseOptions, blocked, energyShortfall, compareProduction
   };
 };
 

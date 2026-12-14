@@ -3,17 +3,7 @@ var fn = function () {
   window._addCurrentPlanetStorageHelper = function _addCurrentPlanetStorageHelper () {
     var resources = window._getCurrentPlanetResources();
     var resourcesArr = ['metal', 'crystal', 'deuterium'];
-    var tooltips;
-    try {
-      var f = null;
-      f = [...document.querySelectorAll('script')].find(e => e.innerText.includes('reloadResources')).innerText;
-      f = f.replace(/(.|\n)+reloadResources\(/gi, '');
-      f = f.replace(/\)\;\n|\s\}\)\(jQuery\)\;/gi, '');
-      tooltips = JSON.parse(f);
-    }
-    catch (e) {
-      console.log('uipp : error while parsing resource tooltips');
-    }
+    var resourceBar = resources && window.uipp_readResourceBar();
 
     if (resources) {
       resourcesArr.forEach(function (resource) {
@@ -26,11 +16,12 @@ var fn = function () {
         ].join(''));
 
         // add indicators to tooltip
-        if (!tooltips) {
+        var tooltip = resourceBar?.[resource]?.tooltip;
+        if (typeof tooltip !== 'string') {
           return;
         }
 
-        var tempTooltip = tooltips.resources[resource].tooltip.replace(
+        var tempTooltip = tooltip.replace(
           '</table>',
           [
             '<tr class="enhancement">',

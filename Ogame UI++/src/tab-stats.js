@@ -18,24 +18,7 @@ var fn = function () {
 
 
       var worth = window.uipp_getResourcesWorth();
-      var globalStats = {
-        prod: {
-          metal: 0,
-          crystal: 0,
-          deuterium: 0
-        },
-        level: {
-          metal: 0,
-          crystal: 0,
-          deuterium: 0
-        },
-        current: {
-          metal: 0,
-          crystal: 0,
-          deuterium: 0
-        },
-        planetCount: 0
-      };
+      var statsModel = window.uipp_statsModel;
 
       var myPlanets = [];
       for (var coords in window.config.my.planets) {
@@ -59,8 +42,8 @@ var fn = function () {
 
       var planetStatsHtml = '';
       var rentabilityTimes = [];
-      var fullIn = { metal: [], crystal: [], deuterium: [] };
-      myPlanets.forEach(function (planet) {
+      const { stats: globalStats, fullIn, rows } = statsModel.summarizePlanets(myPlanets, window.config.my.planets, Date.now());
+      rows.forEach(function ({ planet, current, moon }) {
         // add rentability times to array
         ['metal', 'crystal', 'deuterium'].forEach(function (resource) {
           rentabilityTimes.push({
@@ -71,49 +54,6 @@ var fn = function () {
             inprog: window.config.inprog['[' + planet.coords.join(':') + ']-' + resource] || null
           });
         });
-
-        var currentRealtimePlanetResources = {};
-        ['metal', 'crystal', 'deuterium'].forEach(function (resource) {
-          var actuatedAmount = Math.round(planet.resources[resource].now + planet.resources[resource].prod * ((Date.now() - planet.resources.lastUpdate) / 1000));
-          if (planet.resources[resource].now > planet.resources[resource].max) {
-            currentRealtimePlanetResources[resource] = planet.resources[resource].now;
-          } else if (actuatedAmount > planet.resources[resource].max) {
-            currentRealtimePlanetResources[resource] = planet.resources[resource].max;
-          } else {
-            currentRealtimePlanetResources[resource] = actuatedAmount;
-          }
-        });
-
-        // add storage time to array
-        ['metal', 'crystal', 'deuterium'].forEach(function (resource) {
-          var planetFullIn = 0;
-          var planetRemainingStorage = planet.resources[resource].max - currentRealtimePlanetResources[resource];
-          if (planetRemainingStorage > 0) {
-            planetFullIn = planet.resources[resource].prod > 0 ? planetRemainingStorage / planet.resources[resource].prod : Infinity;
-          }
-
-          fullIn[resource].push({
-            planet: planet,
-            time: planetFullIn
-          });
-        });
-
-        // add production to global stats
-        globalStats.prod.metal += planet.resources.metal.prod;
-        globalStats.prod.crystal += planet.resources.crystal.prod;
-        globalStats.prod.deuterium += planet.resources.deuterium.prod;
-
-        // add mines level to global stats
-        globalStats.level.metal += (planet.resources.metal.level || 0);
-        globalStats.level.crystal += (planet.resources.crystal.level || 0);
-        globalStats.level.deuterium += (planet.resources.deuterium.level || 0);
-
-        // add current resources to global stats
-        globalStats.current.metal += currentRealtimePlanetResources.metal;
-        globalStats.current.crystal += currentRealtimePlanetResources.crystal;
-        globalStats.current.deuterium += currentRealtimePlanetResources.deuterium;
-
-        globalStats.planetCount++;
 
         // add planet stats html
         var href = '#';
@@ -174,23 +114,16 @@ var fn = function () {
               }
             });
 
-            var moonResource = 0;
-            if (planet.moon) {
-              var moonResources = window.config.my.planets[planet.moon].resources;
-              if (moonResources) {
-                moonResource = moonResources[resource].now;
-              }
-            }
-            globalStats.current[resource] += moonResource;
+            var moonResource = moon[resource];
 
             return [
               '<td>',
-              resourceButton(resource, currentRealtimePlanetResources[resource] + moonResource, planet.resources[resource].prod, planet.name),
+              resourceButton(resource, current[resource] + moonResource, planet.resources[resource].prod, planet.name),
               '<span class="uipp-stats-mine tooltip" style="outline:' + outline + '" title="' + tooltip + '">',
               window._translate('STATS_MINE_LEVEL', { level: planet.resources[resource].level, noBold: true }),
               inprog ? '<span class="icon12px icon_wrench" style="position:absolute;bottom:-3px;right:0;"></span>' : '',
               '</span>',
-              '<strong class="uipp-current-resources">' + window._num(currentRealtimePlanetResources[resource], planet.resources[resource].prod, planet.resources[resource].max) +
+              '<strong class="uipp-current-resources">' + window._num(current[resource], planet.resources[resource].prod, planet.resources[resource].max) +
                 (moonResource ? ' <span class="overmark">+ ' + window._num(moonResource) + '</span>' : '') + '</strong>',
               '<span class="uipp-stats-rate">' + productionRate(planet.resources[resource].prod, 3600, 'TIME_HOUR') + '</span>',
               '<span class="uipp-stats-rate">' + productionRate(planet.resources[resource].prod, 86400, 'TIME_DAY') + '</span>',
@@ -452,8 +385,7 @@ var fn = function () {
       });
       inprogPoints = Math.floor(inprogPoints / 1000);
       var playerScores = [];
-      for (var key in window.config.players) {
-        var player = window.config.players[key];
+      for (const player of Object.values(window.config.players)) {
         if (player && Number(player.globalScore)) {
           playerScores.push(Number(player.globalScore));
         }
@@ -486,7 +418,7 @@ var fn = function () {
 
         var $rentabilityWrapper = $('<div style="text-align:center" class="rentability"></div>');
         rentabilityTimes.forEach(function (rentability, i) {
-          var tooltip = '';
+          var tooltip;
           if (rentability.resource === 'plasma') {
             tooltip = window._translate('ROI', {
               time: window._time(rentability.time),
@@ -597,31 +529,16 @@ var fn = function () {
             return;
           }
 
-          var totalCost = [0, 0, 0];
-          var timeToAchieve = 0;
-          for (var simKey in simulatedNextBuilds) {
-            var cost = simulatedNextBuilds[simKey].astroCost || simulatedNextBuilds[simKey].totalCost;
-            if (!simulatedNextBuilds[simKey].inprog) {
-              totalCost[0] += cost[0];
-              totalCost[1] += cost[1];
-              totalCost[2] += cost[2];
-
-              timeToAchieve += simulatedNextBuilds[simKey].time;
-            }
-          }
-
-          var totalCostWorth = totalCost[0] * worth.metal + totalCost[1] * worth.crystal + totalCost[2] * worth.deuterium;
-
-          var timeToAchieve = totalCostWorth / globalProdWorth;
+          const { costs, seconds } = statsModel.simulatedConstruction(Object.values(simulatedNextBuilds), worth, globalProdWorth);
 
           $rentabilityWrapper.append([
             '<div class="uipp-simulation"',
             ' style="cursor:pointer;margin-top: 15px;font-size: 16px;"',
             ' onclick="uipp_resetSimulation()">',
-            totalCost.map(function (n) {
+            costs.map(function (n) {
               return window._num(n);
             }).join(' / '),
-            ' ≈ ' + window._time(timeToAchieve, -1),
+            ' ≈ ' + window._time(seconds, -1),
             '</div>'
           ].join(''));
         };

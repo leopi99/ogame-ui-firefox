@@ -1,0 +1,24 @@
+{
+  "name": "ogame-colony-ledger",
+  "private": true,
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "lint:extension": "web-ext lint --source-dir \"Ogame UI++\" --warnings-as-errors",
+    "test": "npm run test:unit && npm run test:browser",
+    "test:unit": "node --test tests/*.test.cjs",
+    "test:browser": "node --test tests/*.browser.cjs",
+    "check": "npm run lint && npm run lint:extension && npm test",
+    "build": "web-ext build --source-dir \"Ogame UI++\" --artifacts-dir dist --overwrite-dest"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.13.0",
+    "globals": "17.7.0",
+    "jquery": "3.7.1",
+    "playwright": "1.61.0",
+    "web-ext": "10.10.0"
+  }
+}

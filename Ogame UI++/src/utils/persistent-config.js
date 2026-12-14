@@ -7,44 +7,133 @@ var fn = function () {
     const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
     return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
   };
-  var playerId = $('[name=ogame-player-id]').attr('content');
+  const playerId = document.querySelector('meta[name="ogame-player-id"]')?.content;
+  const legacyKey = 'og-enhancements';
+  const configKey = legacyKey + '-' + (playerId || 'undefined');
+  const recoveryPrefix = configKey + '-recovery';
+  const maps = [
+    'features', 'players', 'universe', 'inprog', 'history', 'planetNotes', 'ignoredPlanets',
+    'idleFilters', 'nearbyIdleApi', 'planningResearchLevels', 'planningGoal'
+  ];
+  const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  let recovery = null;
+  let readable = true;
 
-  // window.config used to be stored in 'og-enhancements',
-  // now it is stored in 'og-enhancement-1003000' (playerId)
-  var configKey = 'og-enhancements';
-  var oldConfig = localStorage.getItem(configKey);
-  if (oldConfig) {
-    localStorage.removeItem(configKey);
-    localStorage.setItem(configKey + '-' + playerId, oldConfig);
+  function decodeConfig (raw) {
+    let config;
+    try {
+      config = JSON.parse(raw);
+    } catch {
+      return { config: {}, repaired: true };
+    }
+    if (!isRecord(config)) return { config: {}, repaired: true };
+
+    let repaired = false;
+    function discard (record, key) {
+      delete record[key];
+      repaired = true;
+    }
+    for (const key of [...maps, 'my']) {
+      if (Object.hasOwn(config, key) && !isRecord(config[key])) discard(config, key);
+    }
+    if (Object.hasOwn(config, 'tradeRate')) {
+      const rates = config.tradeRate;
+      if (!Array.isArray(rates) || rates.length !== 3 ||
+          rates.some(rate => !['number', 'string'].includes(typeof rate) || !Number.isFinite(Number(rate)) || Number(rate) <= 0)) {
+        discard(config, 'tradeRate');
+      }
+    }
+    if (config.my && Object.hasOwn(config.my, 'planets') && !isRecord(config.my.planets)) {
+      discard(config.my, 'planets');
+    }
+    const planets = config.my?.planets || {};
+    for (const [key, planet] of Object.entries(planets)) {
+      if (!isRecord(planet) || !Array.isArray(planet.coords) || planet.coords.length !== 3) {
+        discard(planets, key);
+      } else if (planet.resources && (!isRecord(planet.resources) ||
+          ['metal', 'crystal', 'deuterium'].some(resource => !isRecord(planet.resources[resource])))) {
+        discard(planet, 'resources');
+      }
+    }
+    for (const [key, player] of Object.entries(config.players || {})) {
+      if (!isRecord(player)) discard(config.players, key);
+      else if (player.planets !== undefined && !Array.isArray(player.planets)) discard(player, 'planets');
+    }
+    return { config, repaired };
   }
 
-  // remove backups and undefined configs for more free space
-  /*var patt = new RegExp(configKey + '-' + '\\d+$');
-  for (var key in localStorage) {
-    if (key.indexOf(configKey) === 0 && !patt.test(key)) {
-      window.console.log('OGame Colony Ledger : removing \'' + key + '\' from localStorage');
-      localStorage.removeItem(key);
+  function preserveOriginal () {
+    if (recovery === null) return;
+    let key = recoveryPrefix;
+    let index = 0;
+    let previous = localStorage.getItem(key);
+    while (previous !== null && previous !== recovery) {
+      key = recoveryPrefix + '-' + ++index;
+      previous = localStorage.getItem(key);
     }
-  }*/
+    if (previous === null) localStorage.setItem(key, recovery);
+    recovery = null;
+  }
 
-  configKey += '-' + playerId;
+  function writeConfig (config) {
+    if (!readable) return false;
+    try {
+      preserveOriginal();
+      localStorage.setItem(configKey, JSON.stringify(config));
+      return true;
+    } catch (error) {
+      console.warn('OGame Colony Ledger could not save its configuration', error);
+      return false;
+    }
+  }
 
   function saveConfig () {
-    try {
-      localStorage.setItem(configKey, JSON.stringify(window.config));
-    } catch(e) {
-      console.debug('Error LocalStorage: ' + e)
-    }
+    writeConfig(window.config);
   }
 
   function getConfig () {
-    let config = JSON.parse(localStorage.getItem(configKey) || '{}');
+    let current;
+    let legacy;
+    try {
+      current = localStorage.getItem(configKey);
+      legacy = current === null && /^\d+$/.test(playerId || '') ? localStorage.getItem(legacyKey) : null;
+      readable = true;
+    } catch (error) {
+      readable = false;
+      console.warn('OGame Colony Ledger could not read its configuration', error);
+      return {};
+    }
+    const raw = current ?? legacy;
+    if (raw === null) {
+      recovery = null;
+      return {};
+    }
+
+    const { config, repaired } = decodeConfig(raw);
+    recovery = repaired ? raw : null;
+    if (legacy !== null && writeConfig(config)) {
+      try {
+        localStorage.removeItem(legacyKey);
+      } catch (error) {
+        console.warn('OGame Colony Ledger could not remove its migrated configuration', error);
+      }
+    }
     return config;
   }
 
   function resetConfig () {
-    localStorage.setItem(configKey, '{}');
-    window.config = {};
+    try {
+      localStorage.setItem(configKey, '{}');
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (key === recoveryPrefix || key?.startsWith(recoveryPrefix + '-')) localStorage.removeItem(key);
+      }
+      recovery = null;
+      readable = true;
+      window.config = {};
+    } catch (error) {
+      console.warn('OGame Colony Ledger could not reset its configuration', error);
+    }
   }
 };
 

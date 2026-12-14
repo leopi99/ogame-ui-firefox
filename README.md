@@ -11,11 +11,15 @@ The package requires Firefox 148 or later for the native HTML Sanitizer API. It 
 From the repository root, validate and build the package:
 
 ```sh
-npx --yes web-ext@10.10.0 lint --source-dir "Ogame UI++"
-npx --yes web-ext@10.10.0 build --source-dir "Ogame UI++" --artifacts-dir dist --filename upload-to-mozilla-ogame-colony-ledger-3.20.3.zip
+npm ci
+npx playwright install chromium
+npm run check
+npm run build
 ```
 
-In the [AMO Developer Hub](https://addons.mozilla.org/developers/addon/submit/), choose **On your own** (unlisted) and upload the `upload-to-mozilla` ZIP. This ZIP contains `manifest.json` at its root. The extension ships its readable source directly and requires no separate source upload. For functional testing that requires login, provide a dedicated OGame test account in the private reviewer notes. Once Mozilla signs the submission, download the signed XPI and install it using **Add-ons and Themes → Install Add-on From File** in Firefox.
+Use Node.js 24. Run `npm run check` before packaging to execute ESLint, Mozilla's validator, the unit tests and the browser regression suite. The browser tests simulate game pages and extension storage locally. `npm run build` writes the unsigned ZIP to `dist/`.
+
+In the [AMO Developer Hub](https://addons.mozilla.org/developers/addon/submit/), choose **On your own** (unlisted) and upload the ZIP from `dist/`. This ZIP contains `manifest.json` at its root. The extension ships its readable source directly and requires no separate source upload. For functional testing that requires login, provide a dedicated OGame test account in the private reviewer notes. Once Mozilla signs the submission, download the signed XPI and install it using **Add-ons and Themes → Install Add-on From File** in Firefox.
 
 ### Notes for reviewers
 

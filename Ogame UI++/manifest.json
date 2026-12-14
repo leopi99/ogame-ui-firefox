@@ -80,6 +80,7 @@
                 "src/upgrade-planner-view.js",
                 "src/tab-settings.js",
                 "src/utils/score-charts.js",
+                "src/utils/stats-model.js",
                 "src/tab-stats.js",
                 "src/tab-topflop.js",
                 "style.js",

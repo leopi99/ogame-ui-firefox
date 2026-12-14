@@ -11,7 +11,7 @@ var fn = function () {
 
 
       // keeps player coordinates
-      var myCoords = new Array(3);
+      var myCoords;
 
       // finds nearby players by checking whether player is newbie or not
       if ($('.planetlink.active').length > 0) {

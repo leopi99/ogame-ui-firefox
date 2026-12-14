@@ -239,29 +239,6 @@ var fn = function () {
     select.append(element('option', text, { value }));
   }
 
-  function energyShortfall (plan) {
-    return plan.energy !== null && plan.energy > 0 && plan.energyBalance !== null && plan.energy > plan.energyBalance;
-  }
-
-  function blocked (plan) {
-    return plan.unavailable || plan.requiredLevels.some(required => required.current !== null && required.current < required.level);
-  }
-
-  function candidateStats (planet, plan, balances, slot, worth, planets, lifeformBonus) {
-    const estimate = planner.startEstimate(balances, plan.costs, slot.seconds);
-    const start = blocked(plan) || plan.inProgress ? Infinity : estimate.seconds;
-    const end = plan.duration === null ? Infinity : start + plan.duration;
-    const price = planner.resources.reduce((sum, resource) => sum + plan.costs[resource] * worth[resource], 0);
-    const gain = planner.productionGain(planet, plan, planets, lifeformBonus);
-    const gainWorth = gain ? planner.resources.reduce((sum, resource) => sum + gain.totals[resource] * worth[resource], 0) : 0;
-    const payback = gainWorth > 0 && price >= 0 && !gain.partial ? price / gainWorth : Infinity;
-    const extraSeconds = gain && Number.isFinite(end) ? Math.max(0, 7 * planner.day - end) : null;
-    return {
-      planet, plan, estimate, slot, start, payback, gain, extraSeconds,
-      extraWorth: extraSeconds === null || gain.partial ? -Infinity : extraSeconds * gainWorth
-    };
-  }
-
   function productionLabel (gain, seconds) {
     if (!gain || seconds === null) return unknown;
     const parts = planner.resources.filter(resource => gain.totals[resource] > 0)
@@ -285,11 +262,13 @@ var fn = function () {
     const worth = window.uipp_getResourcesWorth();
     function renderRows () {
       const now = Date.now();
+      const bonus = Math.max(0, lifeformBonus.valueAsNumber || 0);
       const rows = planets.flatMap(planet => {
         const balances = planner.snapshot(planet.resources, now, planet.isCurrent);
         return planet.plans.filter(plan => plan.mine || plan.productionBonus)
-          .map(plan => candidateStats(planet, plan, balances, getSlot(planet, plan, now), worth, planets,
-            Math.max(0, lifeformBonus.valueAsNumber || 0)));
+          .map(plan => planner.compareProduction(planet, plan, {
+            balances, slot: getSlot(planet, plan, now), worth, planets, lifeformBonus: bonus
+          }));
       });
       body.replaceChildren();
       if (!rows.length) {
@@ -308,7 +287,7 @@ var fn = function () {
         if (plan.globalProduction) row.cells[0].append(element('div', t('EMPIRE_OUTPUT')));
         row.insertCell().textContent = (plan.estimatedCost ? '≈ ' : '') + cost;
         const timing = row.insertCell();
-        if (plan.inProgress || blocked(plan)) {
+        if (plan.inProgress || planner.blocked(plan)) {
           timing.textContent = t(plan.inProgress ? 'IN_PROGRESS' : 'CHECK_REQUIREMENTS');
         } else {
           for (const line of timingLines(estimate, slot, now)) timing.append(element('div', line));
@@ -317,7 +296,7 @@ var fn = function () {
           productionLabel(gain, planner.day),
           plan.energy === null || plan.energyBalance === null ? unknown :
             (plan.energy > 0 ? '+' : '') + quantity(plan.energy) +
-            (plan.energyBalance < 0 || energyShortfall(plan) ? ' · ' + t('ENERGY_SHORT') : ''),
+            (plan.energyBalance < 0 || planner.energyShortfall(plan) ? ' · ' + t('ENERGY_SHORT') : ''),
           Number.isFinite(payback) ? time(payback) : unknown,
           productionLabel(gain, extraSeconds)
         ];
@@ -384,7 +363,7 @@ var fn = function () {
     function writeRoute (body, title, balances, steps, now) {
       const row = body.insertRow();
       row.insertCell().textContent = t(title);
-      const stopped = steps.find(step => blocked(step) || step.inProgress);
+      const stopped = steps.find(step => planner.blocked(step) || step.inProgress);
       const resourcesCell = row.insertCell();
       const slotCell = row.insertCell();
       const startCell = row.insertCell();
@@ -444,7 +423,7 @@ var fn = function () {
       showTable(output, grid, 'ROUTES');
       const direct = writeRoute(body, 'SAVE', balances, [goalStep], now);
       if (!mine) return;
-      if (mine.gain === null || energyShortfall(mine)) {
+      if (mine.gain === null || planner.energyShortfall(mine)) {
         output.append(element('p', t(mine.gain === null ? 'GAIN_UNKNOWN' : 'ENERGY_SHORT_ROUTE')));
         return;
       }

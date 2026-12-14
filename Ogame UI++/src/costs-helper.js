@@ -80,8 +80,7 @@ var fn = function () {
     }
 
     function _addProductionEconomyTimeTextHelper (costs) {
-      var $el = null;
-      $el = $('#technologydetails .content .information > ul:not(.enhanced-economy-time)')
+      var $el = $('#technologydetails .content .information > ul:not(.enhanced-economy-time)');
       $el.addClass('enhanced-economy-time');
 
       var totalPrice = costs.metal * worth.metal
@@ -192,8 +191,7 @@ var fn = function () {
     }
 
     function _addProductionMaximumBuildableTextHelper (costs, balances) {
-      var $amount = null;
-      $amount = $('#technologydetails .content .information .build_amount > label:not(.enhanced)');
+      var $amount = $('#technologydetails .content .information .build_amount > label:not(.enhanced)');
 
       if ($amount.length > 0) {
         var max = Math.floor(Math.min(...resNames.filter(res => costs[res] > 0).map(res => (

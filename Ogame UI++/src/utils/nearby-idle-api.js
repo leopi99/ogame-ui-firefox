@@ -82,7 +82,7 @@ var fn = function () {
 
     if (!cache.players || !cache.planets) {
       const rows = Object.entries(settings.players || {}).flatMap(([id, player]) =>
-        /^[iI]$/.test(player.status) ? player.planets.map(planet => ({ ...player, id, coords: planet.coords })) : []);
+        /^[iI]$/.test(player.status) ? (player.planets || []).map(planet => ({ ...player, id, coords: planet.coords })) : []);
       return { rows, universe, seenAt: settings.lastPlayersUpdate, failed: true };
     }
 
