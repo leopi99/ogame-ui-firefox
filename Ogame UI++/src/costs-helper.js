@@ -1,37 +1,49 @@
 var fn = function () {
   'use strict';
   window._addCostsHelperInterval = function _addCostsHelperInterval () {
+    var planner = window.uipp_upgradePlanner;
     var worth = window.uipp_getResourcesWorth();
+    if (window.config.features.nextbuilds) planner.readLevels();
     var resources = window._getCurrentPlanetResources();
 
     if (!resources) {
       return;
     }
 
-    var resNames = ['metal', 'crystal', 'deuterium'];
+    var resNames = planner.resources;
     var missingResources = {};
 
-    let element = null;
-    element = '#technologydetails_content .content';
+    var element = '#technologydetails_content .content';
 
     window._enhanceOnceOnDomChange (element, function () {
       var costs = {};
+      var $detail = $(this).closest('#technologydetails');
+      if (!$detail.length) $detail = $('#technologydetails');
+      var $costs = $detail.find('.costs');
+      if (!$costs.length) return;
+      var now = Date.now();
+      var balances = planner.snapshot(resources, now, true);
       resNames.forEach(function (res) {
-        let value = null;
-        value = $('.resource.' + res + '.tooltip').data('value') === undefined ? '' : $('.resource.' + res + '.tooltip').data('value').toString();
-        costs[res] = window._gfNumberToJsNumber(value),
-        missingResources[res] = costs[res] - resources[res].now;
+        var $cost = $costs.find('.' + res + '[data-value], .resource.' + res).first();
+        var value = $cost.attr('data-value');
+        var raw = planner.number(value);
+        costs[res] = !$cost.length ? 0 : (Number.isInteger(raw) ? raw :
+          (value ? planner.number(window._gfNumberToJsNumber(value)) : null));
+        missingResources[res] = balances[res].now === null ? 0 : costs[res] - balances[res].now;
       });
-      if (costs.metal || costs.crystal || costs.deuterium) {
+      if (!resNames.every(res => costs[res] !== null && costs[res] >= 0)) return;
+      if (window.config.features.nextbuilds) planner.observe($detail[0], costs);
+      if (resNames.some(res => costs[res] > 0)) {
+
         if (window.config.features.missingresources) {
-          _addRessourceCountHelper();
-          //_addLimitingReagentHelper();
+          _addRessourceCountHelper($costs);
+          _addProductionBuildableInTextHelper($detail, balances, costs, now);
         }
 
         // for non-commanders only
-        if ($('.commander.on').length === 0) {
-          _addProductionBuildableInTextHelper();
-          _addProductionMaximumBuildableTextHelper(costs);
+        if ((window.config.features.missingresources || window.config.features.minetext) &&
+            $('.commander.on').length === 0) {
+          _addProductionMaximumBuildableTextHelper(costs, balances);
         }
 
         if (window.config.features.minetext) {
@@ -41,10 +53,10 @@ var fn = function () {
       }
     });
 
-    function _addRessourceCountHelper () {
+    function _addRessourceCountHelper ($costs) {
+      $costs.css('top', '110px');
       resNames.forEach(function (res) {
-        var $element = $('.' + res + '.tooltip:not(.enhanced)').first();
-        $(element + ' .costs').css('top', '110px');
+        var $element = $costs.find('.' + res + '.tooltip:not(.enhanced)').first();
         $element.css('height', '65px');
         if (missingResources[res] > 0) {
           $element.append('<div class="enhancement">-' + window._num(missingResources[res], -1 * resources[res].prod) + '</div>');
@@ -52,28 +64,6 @@ var fn = function () {
 
         $element.addClass('enhanced');
       });
-    }
-
-    function _addLimitingReagentHelper () {
-      var limitingreagent = null;
-      var availableInLimitingReagent = null;
-      ['metal', 'crystal', 'deuterium'].forEach(function (res) {
-        var availableIn = missingResources[res] / resources[res].prod;
-        if (isNaN(availableIn)) {
-          availableIn = Infinity;
-        }
-
-        if (availableIn && availableIn > 0) {
-          if (limitingreagent === null || availableIn > availableInLimitingReagent) {
-            limitingreagent = res;
-            availableInLimitingReagent = availableIn;
-          }
-        }
-      });
-
-      if (limitingreagent) {
-        $('.' + limitingreagent + '.tooltip.enhanced:not(.limitingreagent)').addClass('limitingreagent');
-      }
     }
 
     function _addProductionEconomyTimeTextHelper (costs) {
@@ -94,37 +84,29 @@ var fn = function () {
       }) + '</li>');
     }
 
-    function _addProductionBuildableInTextHelper () {
-      var $el = null;
-      $el = $('#technologydetails .content .information > ul:not(.enhanced-buildable-in)');
-      $el.addClass('enhanced-buildable-in');
+    function _addProductionBuildableInTextHelper ($detail, balances, costs, now) {
+      if ($detail.find('#build_amount, .build_amount').length) return;
+      var $list = $detail.find('.information > ul').first();
+      $list.find('.uipp-upgrade-estimate').remove();
 
-      let availableIn = {};
-
-      ['metal', 'crystal', 'deuterium'].forEach(function (res) {
-        let missing = missingResources[res] >= 0 ? missingResources[res] : 0;
-        availableIn[res] = missing / (resources[res].prod === 0 ? 1 : resources[res].prod);
-      });
-
-      var availableInMax = Math.max(availableIn.metal, availableIn.crystal, availableIn.deuterium);
-
-      if (availableInMax > 0) {
-        $el.append('<li class="enhancement" style="margin: 0;">' + window._translate('BUILDABLE_IN', {
-          time: window._time(availableInMax, -1)
-        }) + '</li>');
+      var result = planner.availability(balances, costs);
+      var text = window.uipp_upgradePlannerView.ready(result, now);
+      $list.append($('<li class="enhancement uipp-upgrade-estimate">').text(text));
+      var time = planner.duration($detail.find('.build_duration time').attr('datetime'));
+      if (time !== null && Number.isFinite(result.seconds)) {
+        $list.append($('<li class="enhancement uipp-upgrade-estimate">')
+          .text(window.uipp_upgradePlannerView.finish(result.seconds + time, now)));
       }
     }
 
-    function _addProductionMaximumBuildableTextHelper (costs) {
+    function _addProductionMaximumBuildableTextHelper (costs, balances) {
       var $amount = null;
       $amount = $('#technologydetails .content .information .build_amount > label:not(.enhanced)');
 
       if ($amount.length > 0) {
-        var maxMetal = resources.metal.now / costs.metal;
-        var maxCrystal = resources.crystal.now / costs.crystal;
-        var maxDeuterium = resources.deuterium.now / costs.deuterium;
-        maxDeuterium = (isNaN(maxDeuterium) ? Infinity : maxDeuterium);
-        var max = Math.floor(Math.min(maxMetal, maxCrystal, maxDeuterium));
+        var max = Math.floor(Math.min(...resNames.filter(res => costs[res] > 0).map(res => (
+          balances[res].now === null ? NaN : balances[res].now / costs[res]
+        ))));
 
         if (isFinite(max)) {
           $amount.append('<span class="enhancement"> (' + max + ')</span>');

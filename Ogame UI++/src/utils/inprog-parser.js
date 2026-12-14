@@ -17,7 +17,8 @@ var fn = function () {
 
     window.config.inprog = window.config.inprog || {};
 
-    if (document.location.href.indexOf('resources') !== -1) {
+    if (/\b(?:resources|supplies)\b/.test(document.location.search) &&
+        $('meta[name=ogame-planet-type]').attr('content') !== 'moon') {
       ['metal', 'crystal', 'deuterium'].forEach(function (resource) {
         delete window.config.inprog[currentPlanetCoordinatesStr + '-' + resource];
         if (inprog[resource]) {

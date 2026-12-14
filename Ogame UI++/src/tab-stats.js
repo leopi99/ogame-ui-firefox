@@ -49,6 +49,10 @@ var fn = function () {
         return planetOrder.indexOf(a.coords.join(':')) > planetOrder.indexOf(b.coords.join(':')) ? 1 : -1;
       });
 
+      if (window.config.features.nextbuilds) {
+        $wrapper.append(window.uipp_upgradePlannerView.render(myPlanets));
+      }
+
       var planetStatsHtml = '';
       var rentabilityTimes = [];
       var fullIn = { metal: [], crystal: [], deuterium: [] };
@@ -223,7 +227,7 @@ var fn = function () {
           crystal: { current: 0, production: 0 },
           deuterium: { current: 0, production: 0 }
         };
-        $('.uipp-table .uipp-selected').removeClass('uipp-selected');
+        $('.uipp-planet-stats .uipp-selected').removeClass('uipp-selected');
 
         window.uipp_refreshSelectedDisplay();
       };
@@ -238,7 +242,7 @@ var fn = function () {
           return;
         }
 
-        $('.uipp-table').first().append([
+        $('.uipp-planet-stats').append([
           '<tr class="uipp-selected-resources"><td style="height:5px"></td></tr>',
           '<tr class="uipp-selected-resources uipp-selected"',
           ' onclick="uipp_unselectAll()"',
@@ -440,7 +444,7 @@ var fn = function () {
         });
         $('.uipp-selected').removeClass('uipp-selected');
 
-        window._getScreenshotLink($('.uiEnhancementWindow .uipp-table')[0], function (err, link) {
+        window._getScreenshotLink($('.uiEnhancementWindow .uipp-planet-stats')[0], function (err, link) {
           if (err) {
             return window.fadeBox('Error while uploading screenshot', true);
           }
@@ -451,7 +455,7 @@ var fn = function () {
       };
 
       if (window.config.features.stats) {
-        $wrapper.append($('<table class="uipp-table">' + planetStatsHtml + '</table>'));
+        $wrapper.append($('<table class="uipp-table uipp-planet-stats">' + planetStatsHtml + '</table>'));
       }
 
       // score charts
@@ -567,7 +571,7 @@ var fn = function () {
 
       // add astrophysics to rentability times
       var astroLevel = window.config.astroTech;
-      if (astroLevel) {
+      if (astroLevel && myPlanets.length) {
         var nextAstroLevelForPlanetUnlock = astroLevel;
         var astroCost;
         if (astroLevel % 2 === 1) {
@@ -851,6 +855,9 @@ var fn = function () {
             }
           });
         }
+      }
+      for (var resource of Object.keys(lowestMineLevels)) {
+        if (!Number.isFinite(lowestMineLevels[resource])) lowestMineLevels[resource] = 0;
       }
       return lowestMineLevels;
     }

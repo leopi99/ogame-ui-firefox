@@ -49,32 +49,31 @@ var fn = function () {
       }
     };
 
-    // parse resources data from the DOM and sets the resources object
-    let f = null;
+    // Read the resource bar supplied by the page, or its initial snapshot.
+    let dataResources = typeof resourcesBar === 'undefined' ? null : resourcesBar?.resources;
+    if (!dataResources?.metal) {
+      const initialization = [...document.querySelectorAll('script')]
+        .map(element => element.textContent.match(/reloadResources\((\{[\s\S]*?\})\s*\)\s*;/))
+        .find(Boolean);
+      if (!initialization) return null;
+      try {
+        dataResources = JSON.parse(initialization[1]).resources;
+      } catch {
+        return null;
+      }
+    }
+    if (!dataResources?.metal || !dataResources.crystal || !dataResources.deuterium) return null;
+    resources.energy = dataResources.energy?.amount ?? null;
 
-    f = [...document.querySelectorAll('script')].find(e => e.innerText.includes('reloadResources({"resources":')).innerText;
-    f = f.replace(/(.|\n)+reloadResources\(/gi, '');
-    f = f.replace(/\)\;\n|\s\}\)\(jQuery\)\;/gi, '');
-
-    let data = JSON.parse(f);
-    let dataResources = data.resources;
-
-    let tmp = null;
-
-    resources.metal.now = dataResources.metal.amount;
-    resources.metal.max = dataResources.metal.storage;
-    tmp = parseInt($($(dataResources.metal.tooltip.split('|')[1]).find('tr').get(2)).find('td span').text().replace(/[^\d\-]/g, ''));
-    resources.metal.prod = tmp / 3600;
-
-    resources.crystal.now = dataResources.crystal.amount;
-    resources.crystal.max = dataResources.crystal.storage;
-    tmp = parseInt($($(dataResources.crystal.tooltip.split('|')[1]).find('tr').get(2)).find('td span').text().replace(/[^\d\-]/g, ''));
-    resources.crystal.prod = tmp / 3600;
-
-    resources.deuterium.now = dataResources.deuterium.amount;
-    resources.deuterium.max = dataResources.deuterium.storage;
-    tmp = parseInt($($(dataResources.deuterium.tooltip.split('|')[1]).find('tr').get(2)).find('td span').text().replace(/[^\d\-]/g, ''));
-    resources.deuterium.prod = tmp / 3600;
+    for (const resource of ['metal', 'crystal', 'deuterium']) {
+      const data = dataResources[resource];
+      resources[resource].now = data.amount;
+      resources[resource].max = data.storage;
+      const tooltip = document.createElement('template');
+      tooltip.innerHTML = data.tooltip?.split('|', 2).pop() || '';
+      const label = tooltip.content.querySelectorAll('tr')[2]?.querySelector('td span')?.textContent || '';
+      resources[resource].prod = parseInt(label.replace(/−/g, '-').replace(/[^\d-]/g, ''), 10) / 3600;
+    }
 
     // if on the resources page, update the planet's resource levels
     if (document.location.search.indexOf('supplies') !== -1) {
@@ -84,8 +83,10 @@ var fn = function () {
       resources.deuterium.level = parseInt($('#producers li[data-technology="3"] .level').data('value'));
     }
 
-    window.config.my.planets[currentPlanetCoordinatesStr].resources = resources;
-    window._saveConfig();
+    if (currentPlanet) {
+      currentPlanet.resources = resources;
+      window._saveConfig();
+    }
 
     _cachedResources = resources;
     return resources;

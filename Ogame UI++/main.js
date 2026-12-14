@@ -114,7 +114,7 @@ var userscript = function () {
     window._addGalaxyPlayersPlanetsInterval();
   }
 
-  if (features.minetext || features.missingresources) {
+  if (features.minetext || features.missingresources || features.nextbuilds) {
     window._addCostsHelperInterval();
   }
 
