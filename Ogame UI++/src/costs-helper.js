@@ -3,7 +3,6 @@ var fn = function () {
   window._addCostsHelperInterval = function _addCostsHelperInterval () {
     var planner = window.uipp_upgradePlanner;
     var population = window.uipp_lifeformPopulation;
-    var worth = window.uipp_getResourcesWorth();
     if (window.config.features.nextbuilds) planner.readLevels();
     var resources = window._getCurrentPlanetResources();
 
@@ -60,8 +59,7 @@ var fn = function () {
         }
 
         if (window.config.features.minetext) {
-          _addProductionEconomyTimeTextHelper(costs);
-          _addProductionRentabilityTimeTextHelper(costs);
+          _addProductionRentabilityTimeTextHelper();
         }
       }
     });
@@ -77,23 +75,6 @@ var fn = function () {
 
         $element.addClass('enhanced');
       });
-    }
-
-    function _addProductionEconomyTimeTextHelper (costs) {
-      var $el = $('#technologydetails .content .information > ul:not(.enhanced-economy-time)');
-      $el.addClass('enhanced-economy-time');
-
-      var totalPrice = costs.metal * worth.metal
-        + costs.crystal * worth.crystal
-        + costs.deuterium * worth.deuterium;
-
-      var totalProd = resources.metal.prod * worth.metal
-        + resources.crystal.prod * worth.crystal
-        + resources.deuterium.prod * worth.deuterium;
-
-      $el.append('<li class="enhancement" style="margin: 0;">' + window._translate('ECONOMY_TIME', {
-        time: window._time(totalPrice / totalProd)
-      }) + '</li>');
     }
 
     function _showTimingPanel (content, $detail, costs, technologyId, requiredPopulation) {

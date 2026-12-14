@@ -31,8 +31,10 @@ test('the sidebar counts down resources, the queue and population using live pro
       <div id="technologydetails" data-technology-id="12104">
         <div class="content">
           <div class="information">
-            <div class="build_duration"><time datetime="PT1M">1m</time></div>
-            <div class="required_population"><span data-value="20000000">20 M</span></div>
+            <ul>
+              <li class="build_duration"><time datetime="PT1M">1m</time></li>
+              <li class="required_population"><span data-value="20000000">20 M</span></li>
+            </ul>
           </div>
           <div class="costs"><span class="resource metal" data-value="1663"></span></div>
         </div>
@@ -43,7 +45,7 @@ test('the sidebar counts down resources, the queue and population using live pro
   await page.clock.pauseAt(new Date(start.getTime() + 60000));
   await page.evaluate(() => {
     window.config = { language: 'it', my: { planets: {} }, tradeRate: [3, 2, 1],
-      features: { nextbuilds: false, missingresources: true, minetext: false } };
+      features: { nextbuilds: false, missingresources: true, minetext: true } };
     window._getCurrentPlanetCoordinates = () => [1, 2, 3];
     window._num = String;
     window.resourcesBar = { resources: {
@@ -56,13 +58,14 @@ test('the sidebar counts down resources, the queue and population using live pro
       'lfbuilding:2': { endAt: Date.now() + 3600000, seenAt: Date.now() }
     });
   });
-  await load(page, ['src/utils/i18n.js', 'src/utils/formatter-time.js', 'src/utils/get-resources-worth.js',
+  await load(page, ['src/utils/i18n.js', 'src/utils/formatter-time.js',
     'src/utils/get-current-planet-resources.js', 'src/utils/upgrade-planner.js', 'src/utils/lifeform-population.js',
     'src/upgrade-planner-view.js', 'src/utils/dom-events.js', 'src/costs-helper.js', 'style.js']);
   await page.evaluate(() => window._addCostsHelperInterval());
 
   const panel = page.locator('.uipp-upgrade-estimates');
   assert.match(await panel.innerText(), /Metallo · Tra 27m 43s/);
+  assert.deepEqual(await page.locator('#technologydetails .information li').allTextContents(), ['1m', '20 M']);
   assert.match(await panel.innerText(), /Crescita stimata · 1m 40s/);
   assert.match(await panel.innerText(), /Coda occupata[\s\S]*Tra 1h 0m 0s/);
   const dates = await panel.locator('.uipp-estimate-summary dd').allTextContents();
