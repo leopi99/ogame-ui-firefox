@@ -6,6 +6,7 @@
     it: {
       title: 'Costruzioni e ricerche',
       waiting: 'Apri la pagina Riepilogo o Panoramica produzione di OGame per leggere i lavori visibili.',
+      noActive: 'Nessuna costruzione o ricerca in corso secondo l’ultima lettura.',
       storageError: 'Impossibile leggere il riepilogo salvato.',
       building: 'Costruzione',
       research: 'Ricerca',
@@ -22,6 +23,7 @@
     en: {
       title: 'Construction and research',
       waiting: 'Open OGame’s Overview or Production Overview to read the visible jobs.',
+      noActive: 'No construction or research in progress based on the last snapshot.',
       storageError: 'Could not read the saved summary.',
       building: 'Construction',
       research: 'Research',
@@ -34,11 +36,97 @@
       expired: 'Expected finish has passed',
       next: 'Next expected finish',
       day: 'd'
+    },
+    fr: {
+      title: 'Constructions et recherches',
+      waiting: 'Ouvrez la Vue générale ou l’Aperçu de la production dans OGame pour consulter les travaux visibles.',
+      noActive: 'Aucune construction ni recherche en cours lors du dernier relevé.',
+      storageError: 'Impossible de lire le récapitulatif enregistré.',
+      building: 'Construction',
+      research: 'Recherche',
+      lfbuilding: 'Construction de forme de vie',
+      lfresearch: 'Recherche de forme de vie',
+      observed: 'Dernier relevé',
+      finish: 'Fin prévue',
+      level: 'Niveau',
+      idle: 'File vide lors du dernier relevé',
+      expired: 'Heure de fin prévue dépassée',
+      next: 'Prochaine fin prévue',
+      day: 'j'
+    },
+    de: {
+      title: 'Bau und Forschung',
+      waiting: 'Öffne in OGame die Übersicht oder die Produktionsübersicht, um die sichtbaren Aufträge zu erfassen.',
+      noActive: 'Beim letzten Abruf waren keine Bau- oder Forschungsaufträge in Arbeit.',
+      storageError: 'Die gespeicherte Übersicht konnte nicht gelesen werden.',
+      building: 'Bau',
+      research: 'Forschung',
+      lfbuilding: 'Lebensformenbau',
+      lfresearch: 'Lebensformenforschung',
+      observed: 'Zuletzt erfasst',
+      finish: 'Voraussichtliches Ende',
+      level: 'Stufe',
+      idle: 'Warteschlange beim letzten Abruf leer',
+      expired: 'Voraussichtlicher Endzeitpunkt überschritten',
+      next: 'Nächster voraussichtlicher Abschluss',
+      day: 'T'
+    },
+    es: {
+      title: 'Construcciones e investigaciones',
+      waiting: 'Abre la Visión general o el Resumen de producción de OGame para consultar los trabajos visibles.',
+      noActive: 'Según la última lectura, no hay construcciones ni investigaciones en curso.',
+      storageError: 'No se pudo leer el resumen guardado.',
+      building: 'Construcción',
+      research: 'Investigación',
+      lfbuilding: 'Construcción de formas de vida',
+      lfresearch: 'Investigación de formas de vida',
+      observed: 'Última lectura',
+      finish: 'Fin previsto',
+      level: 'Nivel',
+      idle: 'Cola vacía en la última lectura',
+      expired: 'Ha pasado la hora de finalización prevista',
+      next: 'Próximo fin previsto',
+      day: 'd'
+    },
+    tr: {
+      title: 'İnşaat ve araştırma',
+      waiting: 'Görünen işleri kaydetmek için OGame’de Genel Bakış veya Üretim Özeti sayfasını açın.',
+      noActive: 'Son kontrole göre devam eden inşaat veya araştırma yok.',
+      storageError: 'Kaydedilen özet okunamadı.',
+      building: 'İnşaat',
+      research: 'Araştırma',
+      lfbuilding: 'Yaşam formu inşaatı',
+      lfresearch: 'Yaşam formu araştırması',
+      observed: 'Son kontrol',
+      finish: 'Tahmini bitiş',
+      level: 'Seviye',
+      idle: 'Son kontrolde sıra boştu',
+      expired: 'Tahmini bitiş zamanı geçti',
+      next: 'İlk tamamlanacak iş',
+      day: 'g'
+    },
+    pl: {
+      title: 'Budowa i badania',
+      waiting: 'Otwórz Podgląd lub Przegląd produkcji w OGame, aby odczytać widoczne zadania.',
+      noActive: 'Według ostatniego odczytu nie trwa żadna budowa ani badanie.',
+      storageError: 'Nie udało się odczytać zapisanego podsumowania.',
+      building: 'Budowa',
+      research: 'Badania',
+      lfbuilding: 'Budowa form życia',
+      lfresearch: 'Badania form życia',
+      observed: 'Ostatni odczyt',
+      finish: 'Przewidywane zakończenie',
+      level: 'Poziom',
+      idle: 'Kolejka była pusta podczas ostatniego odczytu',
+      expired: 'Przewidywany termin zakończenia minął',
+      next: 'Najbliższe przewidywane zakończenie',
+      day: 'd'
     }
   };
 
   function language (locale) {
-    return strings[String(locale).toLowerCase().split(/[-_]/)[0]] || strings.en;
+    const code = String(locale).toLowerCase().split(/[-_]/)[0];
+    return Object.prototype.hasOwnProperty.call(strings, code) ? strings[code] : strings.en;
   }
 
   function node (tag, text, className) {
@@ -71,11 +159,11 @@
       .map(([, record]) => record);
   }
 
-  function render (container, records, locale, showCountdown) {
+  function render (container, records, locale, emptyMessage) {
     const t = language(locale);
     container.replaceChildren(node('h2', t.title, 'uipp-production-heading'));
     if (!records.length) {
-      container.append(node('p', t.waiting, 'uipp-production-note'));
+      container.append(node('p', emptyMessage || t.waiting, 'uipp-production-note'));
       return () => false;
     }
 
@@ -96,11 +184,9 @@
         item.append(node('p', t.idle, 'uipp-production-time'));
       } else {
         item.append(node('p', t.finish + ' ' + dateLabel(record.endAt, locale), 'uipp-production-time'));
-        if (showCountdown) {
-          const clock = node('span', '', 'uipp-production-clock');
-          heading.append(clock);
-          countdowns.push({ endAt: record.endAt, clock, item });
-        }
+        const clock = node('span', '', 'uipp-production-clock');
+        heading.append(clock);
+        countdowns.push({ endAt: record.endAt, clock, item });
       }
       item.append(node('p', t.observed + ' ' + dateLabel(record.seenAt, locale), 'uipp-production-note'));
       list.append(item);
@@ -108,8 +194,7 @@
     container.append(list);
 
     // A view-only clock based on the saved end time. It does not read the game.
-    function tick () {
-      const now = Date.now();
+    function tick (now = Date.now()) {
       const next = countdowns.find(entry => entry.endAt > now);
       for (const entry of countdowns) {
         const left = entry.endAt - now;

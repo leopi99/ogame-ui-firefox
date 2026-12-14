@@ -47,8 +47,8 @@ var fn = function () {
   };
 
   window._addLink = function _addLink () {
-    var label = window.prompt('Link label ?');
-    var url = window.prompt('URL ?');
+    var label = window.prompt(window._translate('LINK_LABEL'));
+    var url = window.prompt(window._translate('LINK_URL'));
 
     if (label && url) {
       window.config.links[label] = url;

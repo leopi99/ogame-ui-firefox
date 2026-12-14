@@ -4,14 +4,14 @@ var fn = function () {
   const planner = window.uipp_upgradePlanner;
   const t = (key, args) => window._translate('PLAN_' + key, args && { ...args, noBold: true });
   const resourceName = resource => window._translate('UNIT_' + resource.toUpperCase());
-  const quantity = value => Math.round(value).toLocaleString();
+  const quantity = value => Math.round(value).toLocaleString(window._getUippLanguage());
   const time = seconds => window._time(Math.ceil(seconds));
   const unknown = '—';
 
   function date (seconds, now) {
     const when = new Date(now + Math.ceil(seconds) * 1000);
     if (!Number.isFinite(when.getTime())) return time(seconds);
-    return when.toLocaleString(undefined, {
+    return when.toLocaleString(window._getUippLanguage(), {
       year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
     });
   }

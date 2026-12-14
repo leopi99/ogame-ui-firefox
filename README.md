@@ -17,6 +17,7 @@ Available in-game languages :
  - :tr: Turkish
  - :de: German
  - :poland: Polish
+ - :it: Italian
 
 ## Features
 This extension improves the user interface by adding several features :

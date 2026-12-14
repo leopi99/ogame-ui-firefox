@@ -154,7 +154,8 @@
     const now = Date.now();
     const scope = location.hostname + ':' + playerId;
     const universe = clean(meta('ogame-universe-name')) || location.hostname.split('.')[0];
-    const locale = meta('ogame-language') || document.documentElement.lang || navigator.language;
+    const panel = document.querySelector(panelSelector);
+    const locale = panel?.lang || meta('ogame-language') || document.documentElement.lang || navigator.language;
     const writes = {};
     const nextSignatures = new Map();
     for (const [queue, record] of readQueues(now, numericId(meta('ogame-planet-id')), planetLabels())) {
@@ -166,7 +167,6 @@
       }
     }
     refreshSeenAt = false;
-    const panel = document.querySelector(panelSelector);
     try {
       if (Object.keys(writes).length) {
         await browser.storage.local.set(writes);
@@ -176,7 +176,7 @@
       const values = await browser.storage.local.get(null);
       if (!focused() || id !== latestRead || !panel.isConnected) return;
       stopClock();
-      const tick = render(panel, fromStorage(values).filter(record => record.scope === scope), locale, true);
+      const tick = render(panel, fromStorage(values).filter(record => record.scope === scope), locale);
       if (tick()) {
         clock = setInterval(() => {
           if (!focused() || !panel.isConnected || !tick()) stopClock();

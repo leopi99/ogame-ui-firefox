@@ -4,6 +4,7 @@
   const { language, fromStorage, render } = globalThis.uippProduction;
   const panel = document.querySelector('#production');
   const locale = browser.i18n.getUILanguage();
+  const t = language(locale);
   document.documentElement.lang = locale;
   browser.storage.local.get(null).then(values => {
     const records = fromStorage(values);
@@ -13,8 +14,27 @@
       universe.textContent = latest.universe;
       universe.hidden = false;
     }
-    render(panel, records.filter(record => record.scope === latest?.scope), locale, false);
+    const jobs = records.filter(record => record.scope === latest?.scope && Number.isFinite(record.endAt));
+    let activeCount = -1;
+    let tick;
+
+    function update () {
+      const now = Date.now();
+      const active = jobs.filter(record => record.endAt > now);
+      if (active.length !== activeCount) {
+        activeCount = active.length;
+        tick = render(panel, active, locale, latest ? t.noActive : t.waiting);
+      }
+      return tick(now);
+    }
+
+    if (update()) {
+      const timer = setInterval(() => {
+        if (!update()) clearInterval(timer);
+      }, 1000);
+      window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
+    }
   }).catch(() => {
-    panel.textContent = language(locale).storageError;
+    panel.textContent = t.storageError;
   });
 })();

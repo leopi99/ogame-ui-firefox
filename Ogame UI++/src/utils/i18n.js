@@ -2,10 +2,75 @@ var fn = function () {
   'use strict';
   var translations = {
     it: {
+      LANGUAGE: 'Lingua',
+      LANGUAGE_AUTOMATIC: 'Automatica (lingua del gioco)',
+      FEEDBACK: 'Commenti e suggerimenti',
+      FEEDBACK_PLACEHOLDER: 'Scrivi un commento o un suggerimento',
+      FEEDBACK_SENDING: 'Invio in corso…',
+      FEEDBACK_SENT: 'Messaggio inviato. Grazie!',
+      SEND: 'Invia',
+      ADD_LINK: 'Aggiungi link',
+      LINK_LABEL: 'Nome del link',
+      LINK_URL: 'Indirizzo del link',
+      CURRENT_STORAGE_TIME: 'Tempo al riempimento del magazzino',
+      TOTAL_STORAGE_TIME: 'Tempo di riempimento da vuoto',
+      NEXT_MOST_RENTABLE_BUILDS: 'Potenziamenti più redditizi',
+      NEXT_MOST_RENTABLE_BUILDS_DESCRIPTION: 'L’ammortamento parte dal completamento della costruzione. Il tempo necessario a raccogliere le risorse è calcolato a parte.',
+      RENTABILITY_EXPLAINATION: '<strong>Come si calcola l’ammortamento?</strong><br><br>Supponiamo un tasso di scambio di 3 / 2 / 1 e una produzione oraria di 1.000 unità per risorsa. Se il prossimo livello della miniera di metallo costa 4.000 di metallo e 1.000 di cristallo e produce 100 unità di metallo in più all’ora, il costo equivalente è 5.500 unità di metallo. L’ammortamento richiede quindi 55 ore, a condizione di poter scambiare le risorse al tasso impostato.<br><br>Per Astrofisica, il calcolo considera i livelli necessari per sbloccare una colonia e il costo per portare le sue miniere ai livelli più bassi tra quelli dei tuoi pianeti. La stima si basa sulla produzione finale della colonia ed esclude il tempo di ricerca e costruzione.',
+      RENTABILITY_ASTRO: 'Porta Astrofisica al livello {level} e fonda una colonia.<br>Livelli previsti per le miniere {mineLevel}<br><br>Tempo per accumulare le risorse per Astrofisica {astroTime}<br>Costo di Astrofisica {astroCost}<br><br>Tempo per accumulare le risorse per le miniere {mineEconomyTime}<br>Costo totale delle miniere {mineCost}<br><br>Ammortamento delle miniere della colonia {mineTime}',
+      RENTABILITY_MINE_METAL: 'Porta la miniera di metallo al livello {level} su {coords}.<br><br>Tempo per accumulare le risorse {economyTime}<br>Costo {totalCost}',
+      RENTABILITY_MINE_CRYSTAL: 'Porta la miniera di cristallo al livello {level} su {coords}.<br><br>Tempo per accumulare le risorse {economyTime}<br>Costo {totalCost}',
+      RENTABILITY_MINE_DEUTERIUM: 'Porta il sintetizzatore di deuterio al livello {level} su {coords}.<br><br>Tempo per accumulare le risorse {economyTime}<br>Costo {totalCost}',
+      RENTABILITY_PLASMA: 'Porta la tecnologia del plasma al livello {level}.<br><br>Costo {totalCost}',
+      RETURN_TRIP_DURATION: 'Durata del viaggio di andata e ritorno con un cargo grande',
+      TRADE_RATE: 'Tasso di scambio',
+      RESET_ALL_TEXT: 'Se riscontri problemi o vuoi ripristinare le impostazioni predefinite, scegli quali dati cancellare. Se azzeri i dati dei pianeti, visita di nuovo la pagina Risorse di ciascun pianeta per ricostruire le statistiche. Il ripristino completo cancella anche le note.',
+      TROUBLESHOOTING: 'Risoluzione dei problemi',
+      RESET: 'Ripristina',
+      RESET_ALL: 'Ripristina tutti i dati e le impostazioni di OGame UI++',
+      RESET_HISTORY: 'Cancella lo storico dei punteggi, incluso il tuo. Servirà qualche giorno per raccogliere nuovi dati.',
+      RESET_NOTES: 'Cancella le note sui pianeti',
+      RESET_PLANETINFO: 'Ripristina i dati dei pianeti. Visita di nuovo le pagine Risorse per ricostruire le statistiche.',
+      RESET_UNIVERSE: 'Ripristina i dati dell’universo (nomi dei giocatori, coordinate e punteggi attuali) raccolti dall’API ufficiale di OGame.',
       MENU_STATS: 'Statistiche',
+      MENU_TOP_FLOP: 'Top e flop',
+      MENU_FIGHTSIM: 'Simulatore di combattimento',
+      MENU_NEIGHBOURS_ACTIVE: 'Vicini attivi',
+      MENU_NEIGHBOURS_INACTIVE: 'Inattivi vicini',
       UNIT_METAL: 'Metallo',
       UNIT_CRYSTAL: 'Cristallo',
       UNIT_DEUTERIUM: 'Deuterio',
+      UNIT_ENERGY: 'Energia',
+      TIME_SECOND: 's',
+      TIME_MINUTE: 'm',
+      TIME_HOUR: 'h',
+      TIME_DAY: 'g',
+      ECONOMY_TIME: 'Tempo per accumulare le risorse con gli scambi {time}',
+      BUILDABLE_IN: 'Costruzione possibile tra {time}',
+      ROI: 'Ammortamento in {time} al tasso di scambio {tradeRate}',
+      ECONOMY_SCORE: 'Economia',
+      ECONOMY_SCORE_LONG: 'Punti investiti nelle miniere {scoreEco}',
+      MILITARY_SCORE: 'Punteggio militare',
+      MILITARY_SCORE_LONG: '{scoreMilitary} punti militari ({ships} navi)',
+      COORDINATES: 'Coordinate',
+      PLAYER: 'Giocatore',
+      DELETED_PLAYER: 'Giocatore eliminato',
+      POINTS: 'Punti',
+      FLEET_NBR: 'Dimensione della flotta',
+      NOTE: 'Nota',
+      PLANET_NOTE_PLACEHOLDER: 'Aggiungi una nota al pianeta',
+      ACTIONS: 'Azioni',
+      PLANETS: 'Pianeti',
+      PLANET_DEFENDED: 'Pianeta difeso',
+      PLANET_NEEDSPY: 'Rapporto di spionaggio incompleto',
+      NO_IDLE_PLAYERS: 'Nessun giocatore inattivo trovato',
+      STATS_ALL: 'Statistiche di tutti i pianeti',
+      STATS_DAILY: 'Produzione giornaliera',
+      STATS_RATIO: 'Rapporto di produzione (rispetto a ',
+      STATS_HISTORY_PENDING: 'Torna domani per vedere altre statistiche',
+      STATS_SHARE_CREDIT: 'Creato con OGame UI++ (goo.gl/hXeoZn)',
+      STATS_SHARE_ERROR: 'Impossibile caricare l’immagine',
+      STATS_SHARE_SAVED: 'Immagine salvata su Imgur',
       PLAN_TITLE: 'Pianificazione potenziamenti',
       PLAN_COMPARE: 'Confronta le miniere',
       PLAN_ORDER: 'Ordina per',
@@ -69,6 +134,7 @@ var fn = function () {
       PLAN_ASTRO: 'Astrofisica',
     },
     fr: {
+      LANGUAGE_AUTOMATIC: 'Automatique (langue du jeu)',
       FEEDBACK: 'Envie de nous laisser un message ?',
       FEEDBACK_PLACEHOLDER: 'Commentaire, suggestion, idée...',
       SEND: 'Envoyer',
@@ -186,9 +252,15 @@ var fn = function () {
       PLAN_ASTRO: 'Astrophysics',
       RENTABILITY_EXPLAINATION: '<span style="font-weight:700">How is rentability computed ?</span><br><br>Assuming the following things :<br> - 1) You configured a trade rate of 3 / 2 / 1<br> - 2) Your overall production is 1000 metal/h, 1000 cristal/h, 1000 deuterium/h.<br> - 3) Your next metal mine level costs 4000 metal, 1000 cristal, and produce 100 more metal/h.<br><br>The cost is worth 5500 "units" (metal is worth 3/3=1 units, crystal is worth 3/2=1.5 units, deuterium is worth 3/1=3 units).<br>The production gain is worth 100 * 3/3 = 100 units.<br>So, the rentability time of your metal mine\'s next level is 5500/100 = 55 hours.<br><br>This is all assuming you can trade your resources at the configured trade rate.<br><br><br>For astrophysics, the total cost is the cost of researching 2 more levels of astrophysics + the cost of building mines up to the lowest mine levels you have on your existing planets. The production is the final production after the new planet\'s mines will be maxed out. It does not take into account the research time and the building time required to achieve everything.',
       LANGUAGE: 'Language',
+      LANGUAGE_AUTOMATIC: 'Automatic (game language)',
       FEEDBACK: 'Feedback',
       FEEDBACK_PLACEHOLDER: 'comment, suggestion, idea or greeting',
+      FEEDBACK_SENDING: 'Sending…',
+      FEEDBACK_SENT: 'Message sent. Thank you!',
       SEND: 'Send',
+      ADD_LINK: 'Add link',
+      LINK_LABEL: 'Link label',
+      LINK_URL: 'Link URL',
       CURRENT_STORAGE_TIME: 'Time until full',
       TOTAL_STORAGE_TIME: 'Total storage time',
       NEXT_MOST_RENTABLE_BUILDS: 'Next best ROI',
@@ -224,22 +296,31 @@ var fn = function () {
       MILITARY_SCORE_LONG: '{scoreMilitary} military points ({ships} ships)',
       COORDINATES: 'Position',
       PLAYER: 'Player',
+      DELETED_PLAYER: 'Deleted player',
 	  POINTS: 'Points',
 	  FLEET_NBR: 'Size of the fleet',
       NOTE: 'Note',
+      PLANET_NOTE_PLACEHOLDER: 'Empty planet note',
       ACTIONS: 'Actions',
       PLANETS: 'Planets',
       PLANET_DEFENDED: 'Planet defended',
       PLANET_NEEDSPY: 'Spy report incomplete',
       MENU_NEIGHBOURS_ACTIVE: 'Active neighbours',
       MENU_NEIGHBOURS_INACTIVE: 'Nearby idles',
+      NO_IDLE_PLAYERS: 'No idles yet',
       MENU_STATS: 'Statistics',
+      MENU_TOP_FLOP: 'Top / Flop',
       MENU_FIGHTSIM: 'Fight simulator',
       STATS_ALL: 'Statistics for all planets',
       STATS_DAILY: 'Daily production',
+      STATS_HISTORY_PENDING: 'Come back tomorrow for more stats',
+      STATS_SHARE_CREDIT: 'Created with OGame UI++ (goo.gl/hXeoZn)',
+      STATS_SHARE_ERROR: 'Error while uploading screenshot',
+      STATS_SHARE_SAVED: 'Screenshot saved to imgur.com',
       STATS_RATIO: 'Production ratio (relative to '
     },
     es: {
+      LANGUAGE_AUTOMATIC: 'Automático (idioma del juego)',
       UNIT_METAL: 'Metal',
       UNIT_CRYSTAL: 'Cristal',
       UNIT_DEUTERIUM: 'Deuterio',
@@ -271,6 +352,7 @@ var fn = function () {
       STATS_RATIO: 'Relación de producción (en comparación con'
     },
     tr: {
+      LANGUAGE_AUTOMATIC: 'Otomatik (oyun dili)',
       UNIT_METAL: 'Metal',
       UNIT_CRYSTAL: 'Kristal',
       UNIT_DEUTERIUM: 'Deuterium',
@@ -302,6 +384,7 @@ var fn = function () {
       STATS_RATIO: 'Üretim Oranı (İlişki: '
     },
     de: {
+      LANGUAGE_AUTOMATIC: 'Automatisch (Spielsprache)',
       RENTABILITY_EXPLAINATION: '',
       LANGUAGE: 'Sprache',
       FEEDBACK: 'Feedback',
@@ -357,6 +440,7 @@ var fn = function () {
       STATS_RATIO: 'Produktionsverhältnis (relativ zu '
     },
     pl: {
+      LANGUAGE_AUTOMATIC: 'Automatycznie (język gry)',
       LANGUAGE: 'Język',
       FEEDBACK: 'Komentarz',
       FEEDBACK_PLACEHOLDER: 'komentarz, sugestia, pomysł lub pozdrowienia',
@@ -410,12 +494,15 @@ var fn = function () {
     }
   };
 
-  window._translate = function _translate (key, args) {
-    var lang = window.config.language || window.constants.language || 'en';
-    if (!translations[lang]) {
-      lang = 'en';
-    }
+  window._getUippLanguage = function _getUippLanguage () {
+    var code = window.config?.language || window.constants?.language ||
+      document.querySelector('meta[name="ogame-language"]')?.content || document.documentElement.lang;
+    var lang = String(code || '').toLowerCase().split(/[-_]/)[0];
+    return Object.prototype.hasOwnProperty.call(translations, lang) ? lang : 'en';
+  };
 
+  window._translate = function _translate (key, args) {
+    var lang = window._getUippLanguage();
     var ret = translations[lang][key] || translations['en'][key] || key;
     for (var k in args) {
       if (args.noBold) {

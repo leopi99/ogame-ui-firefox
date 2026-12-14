@@ -201,7 +201,8 @@ var fn = function () {
 
 
       if (idles.length === 0) {
-        $wrapper.append($('<div style="text-align: center; font-size: 16px; padding-top: 1em;">No idles yet</div>'));
+        $wrapper.append($('<div style="text-align: center; font-size: 16px; padding-top: 1em;">')
+          .text(window._translate('NO_IDLE_PLAYERS')));
       } else {
         $.tablesorter.addParser({
           id: 'attr-data-value',

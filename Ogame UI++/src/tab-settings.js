@@ -39,11 +39,12 @@ var fn = function () {
         '<div style="float: left; line-height: 32px;padding-right: 10px;">' + window._translate('LANGUAGE') + ' : ' + '</div>',
         '<div>',
         '<select id="uipp-language" onchange="uipp_setLanguage()" style="visibility:visible;font-size:13px;vertical-align:-8px;">',
-        '<option value="">---</option>',
+        '<option value="">' + window._translate('LANGUAGE_AUTOMATIC') + '</option>',
         '<option value="en" ' + (window.config.language === 'en' ? 'selected' : '') + '>English</option>',
         '<option value="fr" ' + (window.config.language === 'fr' ? 'selected' : '') + '>Français</option>',
         '<option value="de" ' + (window.config.language === 'de' ? 'selected' : '') + '>Deutsch</option>',
         '<option value="es" ' + (window.config.language === 'es' ? 'selected' : '') + '>Español</option>',
+        '<option value="it" ' + (window.config.language === 'it' ? 'selected' : '') + '>Italiano</option>',
         '<option value="tr" ' + (window.config.language === 'tr' ? 'selected' : '') + '>Türk</option>',
         '<option value="pl" ' + (window.config.language === 'pl' ? 'selected' : '') + '>Polski</option>',
         '</select>',
@@ -88,13 +89,13 @@ var fn = function () {
         var serializedData = $this.serialize();
         // let's disable the inputs for the duration of the ajax request
         $inputs.prop('disabled', true);
-        $this.find('#result').text('Sending...');
+        $this.find('#result').text(window._translate('FEEDBACK_SENDING'));
         request = $.ajax({
           url: 'https://script.google.com/macros/s/AKfycbx7QRXajP7lEtsh9LDUPcuY2psYP9igjQSRBghW0nQGP-2U-dPX/exec',
           type: 'post',
           data: serializedData,
           success: function () {
-            $this.find('#result').html('Success - thank you 👍');
+            $this.find('#result').text(window._translate('FEEDBACK_SENT'));
           },
           error: function (jqXHR, textStatus, errorThrown) {
             window.console.error(textStatus, errorThrown);
@@ -122,7 +123,7 @@ var fn = function () {
       }
       $wrapper.append([
         '<div style="text-align:center;margin-top:5px" onclick="_addLink()">',
-        '<a class="btn_blue" style="width:200px">Add link</a>',
+        '<a class="btn_blue" style="width:200px">' + window._translate('ADD_LINK') + '</a>',
         '</div>'
       ].join(''));
 

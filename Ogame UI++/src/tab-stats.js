@@ -49,7 +49,8 @@ var fn = function () {
         return planetOrder.indexOf(a.coords.join(':')) > planetOrder.indexOf(b.coords.join(':')) ? 1 : -1;
       });
 
-      $wrapper.append($('<section class="uipp-production-status" data-uipp-production></section>'));
+      $wrapper.append($('<section class="uipp-production-status" data-uipp-production></section>')
+        .attr('lang', window._getUippLanguage()));
 
       if (window.config.features.nextbuilds) {
         $wrapper.append(window.uipp_upgradePlannerView.render(myPlanets));
@@ -427,7 +428,7 @@ var fn = function () {
         ].join(' - ');
         $parent.html([
           '<div>' + text + '</div>',
-          '<div>Created with OGame UI++ (goo.gl/hXeoZn)</div>'
+          '<div>' + window._translate('STATS_SHARE_CREDIT') + '</div>'
         ].join(''));
 
         $('.uipp-stats-planet-name').each(function (i) {
@@ -442,16 +443,16 @@ var fn = function () {
         $('.resources-in-flight').css('display', 'none');
         $('.uipp-current-global-resources').css('display', 'none');
         $('.uipp-current-resources').each(function () {
-          $(this).html($(this).attr('points') + ' points');
+          $(this).text($(this).attr('points') + ' ' + window._translate('POINTS').toLocaleLowerCase(window._getUippLanguage()));
         });
         $('.uipp-selected').removeClass('uipp-selected');
 
         window._getScreenshotLink($('.uiEnhancementWindow .uipp-planet-stats')[0], function (err, link) {
           if (err) {
-            return window.fadeBox('Error while uploading screenshot', true);
+            return window.fadeBox(window._translate('STATS_SHARE_ERROR'), true);
           }
 
-          window.fadeBox('Screenshot saved to imgur.com', false);
+          window.fadeBox(window._translate('STATS_SHARE_SAVED'), false);
           $parent.html(link);
         });
       };
