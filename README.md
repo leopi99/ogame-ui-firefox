@@ -1,13 +1,31 @@
-# [OGame UI++](https://addons.mozilla.org/en-US/firefox/addon/ogame-ui-extension/)
-This is a fork of [Chrome Ogame UI++](https://github.com/eswak/chrome-ogame-ui-extension)
+# OGame Colony Ledger
 
-The firefox extension: [Firefox OGame UI++](https://addons.mozilla.org/en-US/firefox/addon/ogame-ui-extension/)
+Independent fork of [Chewbaka's OGame UI++ for Firefox](https://github.com/Chewbaka69/ogame-ui-firefox), originally based on [eswak's OGame UI++ for Chrome](https://github.com/eswak/chrome-ogame-ui-extension). The original Firefox version is available on [Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ogame-ui-extension/). The extension includes these attributions in [CREDITS.md](Ogame%20UI%2B%2B/CREDITS.md).
 
 A Firefox extension that enhances the OGame interface by adding elements and menu entries.
 
-## Compatibility Ogame Version:
-  - 6.*
-  - 7.*
+## Firefox signing
+
+The package requires Firefox 148 or later for the native HTML Sanitizer API. It has a dedicated add-on ID so it can be signed independently of the original. Firefox treats this as a separate add-on. The production popup repopulates its extension-local data when you revisit OGame.
+
+From the repository root, validate and build the package:
+
+```sh
+npx --yes web-ext@10.10.0 lint --source-dir "Ogame UI++"
+npx --yes web-ext@10.10.0 build --source-dir "Ogame UI++" --artifacts-dir dist --filename upload-to-mozilla-ogame-colony-ledger-3.20.3.zip
+```
+
+In the [AMO Developer Hub](https://addons.mozilla.org/developers/addon/submit/), choose **On your own** (unlisted) and upload the `upload-to-mozilla` ZIP. This ZIP contains `manifest.json` at its root. The extension ships its readable source directly and requires no separate source upload. For functional testing that requires login, provide a dedicated OGame test account in the private reviewer notes. Once Mozilla signs the submission, download the signed XPI and install it using **Add-ons and Themes → Install Add-on From File** in Firefox.
+
+### Notes for reviewers
+
+Source repository for this fork: [leopi99/ogame-ui-firefox](https://github.com/leopi99/ogame-ui-firefox).
+
+The extension runs on HTTPS OGame pages. The statistics, planner and PNG export run locally. Nearby Idles refreshes public XML snapshots on demand from the same OGame server using GET with credentials and the referrer omitted. The request paths contain fixed public API parameters. The extension sends no account data, notes, telemetry or images.
+
+The code runs as shipped, with no minified dependencies. Charts are built with local SVG elements. The extension reads the production rate from OGame's tooltip using Firefox's HTML Sanitizer API and a detached template.
+
+The original Firefox extension's code was released under [MPL 2.0](https://addons.mozilla.org/en-US/firefox/addon/ogame-ui-extension/versions/). The license text is included in `Ogame UI++/LICENSE`.
 
 ## Languages
 Available in-game languages :
@@ -31,7 +49,7 @@ This extension improves the user interface by adding several features :
 
 ## Local data
 
-OGame UI++ reads the open game page and keeps its records in browser storage. The production PNG is generated and downloaded locally. Previously saved universe data remains available with its last saved date. Opening Nearby Idles can refresh its cache from the current universe’s public OGame API. Requests omit cookies and the referring page. The cache refreshes on demand according to the API’s update intervals. OGame itself connects to its servers during normal play.
+OGame Colony Ledger reads the open game page and keeps its records in browser storage. The production PNG is generated and downloaded locally. Previously saved universe data remains available with its last saved date. Opening Nearby Idles can refresh its cache from the current universe’s public OGame API. Requests omit cookies and the referring page. The cache refreshes on demand according to the API’s update intervals. OGame itself connects to its servers during normal play.
 
 ## Errors
 ### QUOTA_EXCEEDED_ERR

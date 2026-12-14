@@ -54,7 +54,7 @@ var fn = function () {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'ogame-ui-stats-' + date.toISOString().slice(0, 10) + '.png';
+    link.download = 'ogame-colony-ledger-stats-' + date.toISOString().slice(0, 10) + '.png';
     document.body.append(link);
     try {
       link.click();

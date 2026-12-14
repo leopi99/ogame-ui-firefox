@@ -1,22 +1,31 @@
 {
     "manifest_version":2,
-    "applications":{
+    "browser_specific_settings":{
         "gecko":{
-            "id":"Chewbaka@hack-free.org"
+            "id":"{f6f7a0d1-ac51-42fb-b959-2fbc9093c22e}",
+            "strict_min_version":"148.0",
+            "data_collection_permissions":{
+                "required":["none"]
+            }
+        },
+        "gecko_android":{
+            "strict_min_version":"148.0"
         }
     },
-    "author":"Chewbaka",
     "name":"__MSG_appName__",
-    "version":"3.19.5",
+    "version":"3.20.3",
     "description":"__MSG_appDesc__",
+    "homepage_url":"https://github.com/leopi99/ogame-ui-firefox",
     "icons":{
         "128":"icon_128.png",
         "16":"icon_16.png",
+        "32":"icon_32.png",
         "48":"icon_48.png"
     },
 	"browser_action": {
 		"default_icon": {
 			"16":"icon_16.png",
+			"32":"icon_32.png",
 			"48":"icon_48.png"
         },
         "default_title": "__MSG_appName__",
@@ -27,7 +36,6 @@
     "content_scripts":[
         {
             "css":[
-                "lib/chartist.min.css",
                 "src/production/summary.css"
             ],
             "js":[
@@ -66,6 +74,7 @@
                 "src/tab-alliance.js",
                 "src/upgrade-planner-view.js",
                 "src/tab-settings.js",
+                "src/utils/score-charts.js",
                 "src/tab-stats.js",
                 "src/tab-topflop.js",
                 "style.js",
@@ -74,14 +83,12 @@
                 "src/production/page.js"
             ],
             "matches":[
-                "http://*.ogame.gameforge.com/game/*",
                 "https://*.ogame.gameforge.com/game/*"
             ],
             "run_at":"document_idle"
         }
     ],
     "web_accessible_resources":[
-        "lib/chartist.min.js",
         "img/features/alliance.png",
         "img/features/charts.png",
         "img/features/deploytransport.png",

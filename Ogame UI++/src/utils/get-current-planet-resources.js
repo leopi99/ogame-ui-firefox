@@ -70,7 +70,7 @@ var fn = function () {
       resources[resource].now = data.amount;
       resources[resource].max = data.storage;
       const tooltip = document.createElement('template');
-      tooltip.innerHTML = data.tooltip?.split('|', 2).pop() || '';
+      tooltip.setHTML(data.tooltip?.split('|', 2).pop() || '');
       const label = tooltip.content.querySelectorAll('tr')[2]?.querySelector('td span')?.textContent || '';
       resources[resource].prod = parseInt(label.replace(/−/g, '-').replace(/[^\d-]/g, ''), 10) / 3600;
     }

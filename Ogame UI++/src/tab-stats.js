@@ -461,68 +461,7 @@ var fn = function () {
           '</div>',
           '</div>'
         ].join('')));
-        setTimeout(function () {
-          var labels = Object.keys(history);
-          var series = [
-            {
-              name: 'economy',
-              data: []
-            },
-            {
-              name: 'research',
-              data: []
-            },
-            {
-              name: 'military',
-              data: []
-            },
-            {
-              name: 'general',
-              data: []
-            }
-          ];
-          labels.forEach(function (day) {
-            series[0].data.push({ x: history[day].t, y: (history[day].e || 0) + (history[day].r || 0) + (history[day].m || 0) });
-            series[1].data.push({ x: history[day].t, y: (history[day].r || 0) + (history[day].m || 0) });
-            series[2].data.push({ x: history[day].t, y: (history[day].m || 0) });
-          });
-
-          new window.Chartist.Line('#chart-history', {
-            labels: labels,
-            series: series
-          }, {
-            axisX: {
-              type: window.Chartist.FixedScaleAxis,
-              divisor: 5,
-              labelInterpolationFnc: function (value) {
-                var dayOfMonthStr = new Date(value).toISOString().split('T')[0].split('-')[2];
-                var monthStr = new Date(value).toISOString().split('T')[0].split('-')[1];
-                return dayOfMonthStr + '/' + monthStr;
-              }
-            },
-            axisY: {
-              type: window.Chartist.FixedScaleAxis,
-              divisor: 5,
-              labelInterpolationFnc: function (value) {
-                return window.uipp_scoreHumanReadable(value);
-              }
-            },
-            showArea: true,
-            showLine: false,
-            showPoint: false,
-            low: 0
-          });
-
-          new window.Chartist.Pie('#chart-pie', {
-            series: [current.economyScore, current.researchScore, current.militaryScore]
-          }, {
-            donut: true,
-            donutWidth: 15,
-            donutSolid: false,
-            startAngle: 0,
-            showLabel: false
-          });
-        });
+        window._renderScoreCharts($wrapper.find('#chart-history')[0], $wrapper.find('#chart-pie')[0], history, current);
       }
 
       var globalProdWorth = 0;

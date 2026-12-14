@@ -215,7 +215,7 @@
         stopClock();
         panel.textContent = language(locale).storageError;
       }
-      console.warn('OGame UI++ could not access production storage', error);
+      console.warn('OGame Colony Ledger could not access production storage', error);
     }
   }
 

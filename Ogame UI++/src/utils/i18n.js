@@ -2,6 +2,7 @@ var fn = function () {
   'use strict';
   var translations = {
     it: {
+      STATS_RESEARCH_POINTS: 'Punti ricerca',
       IDLES_ROUND_TRIP: 'Tempo A/R',
       IDLES_FLIGHT_HELP: 'Tempo stimato di andata e ritorno con un cargo grande.',
       IDLES_ECONOMY_POINTS: 'Punti economia',
@@ -34,7 +35,7 @@ var fn = function () {
       RESET_ALL_TEXT: 'Se riscontri problemi o vuoi ripristinare le impostazioni predefinite, scegli quali dati cancellare. Se azzeri i dati dei pianeti, visita di nuovo la pagina Risorse di ciascun pianeta per ricostruire le statistiche. Il ripristino completo cancella anche le note.',
       TROUBLESHOOTING: 'Risoluzione dei problemi',
       RESET: 'Ripristina',
-      RESET_ALL: 'Ripristina tutti i dati e le impostazioni di OGame UI++',
+      RESET_ALL: 'Ripristina tutti i dati e le impostazioni di OGame Colony Ledger',
       RESET_HISTORY: 'Cancella lo storico dei punteggi, incluso il tuo. Servirà qualche giorno per raccogliere nuovi dati.',
       RESET_NOTES: 'Cancella le note sui pianeti',
       RESET_PLANETINFO: 'Ripristina i dati dei pianeti. Visita di nuovo le pagine Risorse per ricostruire le statistiche.',
@@ -151,6 +152,7 @@ var fn = function () {
       PLAN_ASTRO: 'Astrofisica',
     },
     fr: {
+      STATS_RESEARCH_POINTS: 'Points de recherche',
       IDLES_ROUND_TRIP: 'Aller-retour',
       IDLES_FLIGHT_HELP: 'Durée estimée de l’aller-retour avec un grand transporteur.',
       IDLES_ECONOMY_POINTS: 'Points économiques',
@@ -180,7 +182,7 @@ var fn = function () {
       RESET_ALL_TEXT: 'Si vous rencontrez des bugs, ou si vous souhaitez rétablir les paramètres par défaut, cliquez sur le bouton ci-dessous pour nettoyer les données de l\'extension. Vous devrez revisiter la page des ressources de toutes vos planètes afin d\'obtenir une page de statistiques complète, et vous perdrez toutes les annotations faites sur les planètes de vos voisins.',
       TROUBLESHOOTING: 'Vous rencontrez un bug ?',
       RESET: 'Réinitialiser',
-      RESET_ALL: 'Réinitialiser toutes les données de l\'extension OGame UI++',
+      RESET_ALL: 'Réinitialiser toutes les données de l\'extension OGame Colony Ledger',
       RESET_HISTORY: 'Réinitialise l\'historique des scores de tout les joueurs (vous inclu). Vous devrez attendre plusieurs jours avant d\'avoir de nouveau des données historiques',
       RESET_NOTES: 'Réinitialise les notes écrites sur les planètes de vos voisins',
       RESET_PLANETINFO: 'Réinitialise les données de vos planètes (vous devrez revisiter la page des ressources de toutes les planètes de votre empire pour avoir un onglet statistiques rempli)',
@@ -218,6 +220,7 @@ var fn = function () {
       STATS_RATIO: 'Ratio de production (rapport au '
     },
     en: {
+      STATS_RESEARCH_POINTS: 'Research points',
       IDLES_ROUND_TRIP: 'Round trip',
       IDLES_FLIGHT_HELP: 'Estimated round-trip time with a Large Cargo.',
       IDLES_ECONOMY_POINTS: 'Economy points',
@@ -323,7 +326,7 @@ var fn = function () {
       RESET_ALL_TEXT: 'If you encounter bugs using this extension, or if you want to restore default settings, click on the button below to clean up all this extension\'s data. You will need to revisit all your planet\'s resources page in order to get a properly-filled statistics page, and you will also lose all your neighbours annotations.',
       TROUBLESHOOTING: 'Troubleshooting',
       RESET: 'Reset',
-      RESET_ALL: 'Reset all OGame UI++ extension data',
+      RESET_ALL: 'Reset all OGame Colony Ledger extension data',
       RESET_HISTORY: 'Reset the score history of all players (including you). You\'ll have to wait several days to have historic data again',
       RESET_NOTES: 'Reset all the notes you wrote on your neighbours\'s planets',
       RESET_PLANETINFO: 'Reset your planet data (you\'ll need to visit the resource page of all the planets of your empire in order to have a filled statistics tab)',
@@ -366,6 +369,7 @@ var fn = function () {
       STATS_RATIO: 'Production ratio (relative to '
     },
     es: {
+      STATS_RESEARCH_POINTS: 'Puntos de investigación',
       IDLES_ROUND_TRIP: 'Ida y vuelta',
       IDLES_FLIGHT_HELP: 'Tiempo estimado de ida y vuelta con una nave grande de carga.',
       IDLES_ECONOMY_POINTS: 'Puntos de economía',
@@ -413,6 +417,7 @@ var fn = function () {
       STATS_RATIO: 'Relación de producción (en comparación con'
     },
     tr: {
+      STATS_RESEARCH_POINTS: 'Araştırma puanı',
       IDLES_ROUND_TRIP: 'Gidiş dönüş',
       IDLES_FLIGHT_HELP: 'Büyük Nakliye Gemisi ile tahmini gidiş dönüş süresi.',
       IDLES_ECONOMY_POINTS: 'Ekonomi puanı',
@@ -460,6 +465,7 @@ var fn = function () {
       STATS_RATIO: 'Üretim Oranı (İlişki: '
     },
     de: {
+      STATS_RESEARCH_POINTS: 'Forschungspunkte',
       IDLES_ROUND_TRIP: 'Hin und zurück',
       IDLES_FLIGHT_HELP: 'Geschätzte Dauer für Hin- und Rückflug mit einem Großen Transporter.',
       IDLES_ECONOMY_POINTS: 'Ökopunkte',
@@ -528,6 +534,7 @@ var fn = function () {
       STATS_RATIO: 'Produktionsverhältnis (relativ zu '
     },
     pl: {
+      STATS_RESEARCH_POINTS: 'Punkty badań',
       IDLES_ROUND_TRIP: 'W obie strony',
       IDLES_FLIGHT_HELP: 'Szacowany czas lotu w obie strony Dużym Transporterem.',
       IDLES_ECONOMY_POINTS: 'Punkty ekonomii',
@@ -557,7 +564,7 @@ var fn = function () {
       RESET_ALL_TEXT: 'Jeśli masz problemy z tym rozszerzeniem lub gdy chcesz przywrócić domyślne ustawienia, naciśnij przycisk poniżej aby wyczyścić ustawienia. Będziesz musiał ponownie odwiedzić zakładkę "Surowce" na każdej ze swoich planet aby ponownie odczytać statystyki. Utracisz również wszystkie notatki przypisane planetom!',
       TROUBLESHOOTING: 'Rozwiązywanie problemów',
       RESET: 'Resetuj',
-      RESET_ALL: 'Resetuje ustawienia oraz dane w OGame UI++',
+      RESET_ALL: 'Resetuje ustawienia oraz dane w OGame Colony Ledger',
       RESET_HISTORY: 'Resetuje historię wszystkich graczy (twoją również). Będziesz musiał poczekać kilka dni aby zebrać nowe dane',
       RESET_NOTES: 'Resetuje wszystkie notatki przypisane planetom',
       RESET_PLANETINFO: 'Resetuje dane Twoich planet (będziesz musiał ponownie odwiedzić zakładkę "Surowce" na każdej ze swoich planet aby ponownie odczytać statystyki)',

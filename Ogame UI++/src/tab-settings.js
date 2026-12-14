@@ -10,7 +10,7 @@ var fn = function () {
   };
 
   window._addTabSettings = function _addTabSettings () {
-    var $menuEntry = $('<li class="settings enhanced"><span class="menu_icon"><div class="menuImage alliance"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement">OGame UI++</span></a></li>');
+    var $menuEntry = $('<li class="settings enhanced"><span class="menu_icon"><div class="menuImage alliance"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement">OGame Colony Ledger</span></a></li>');
     $('#menuTable').append($menuEntry);
     $menuEntry.click(function () {
       var $wrapper = window._onMenuClick('settings');

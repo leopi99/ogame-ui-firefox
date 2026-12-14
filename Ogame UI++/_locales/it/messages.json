@@ -1,10 +1,10 @@
 {
    "appDesc": {
-      "description": "Descrizione di OGame UI++",
+      "description": "Descrizione di OGame Colony Ledger",
       "message": "[EN][FR][DE][ES][TR][PL][IT] Aggiunge pannelli, statistiche e strumenti di pianificazione all’interfaccia di OGame."
    },
    "appName": {
       "description": "Nome dell’estensione",
-      "message": "OGame UI++"
+      "message": "OGame Colony Ledger"
    }
 }
