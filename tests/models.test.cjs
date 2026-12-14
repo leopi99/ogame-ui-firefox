@@ -9,16 +9,8 @@ const extension = path.join(__dirname, '..', 'Ogame UI++');
 function loadPageScript (file, globals = {}) {
   const context = vm.createContext({ ...globals });
   context.window = context;
-  const makeElement = () => ({});
   context.document = {
-    createElement: makeElement,
-    querySelector: () => ({ content: '123' }),
-    head: {
-      appendChild (script) {
-        script.parentNode = { removeChild () {} };
-        vm.runInContext(script.textContent, context, { filename: file });
-      }
-    }
+    querySelector: () => ({ content: '123' })
   };
   vm.runInContext(fs.readFileSync(path.join(extension, file), 'utf8'), context, { filename: file });
   return context;

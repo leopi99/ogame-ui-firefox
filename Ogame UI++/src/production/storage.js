@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const { runtime, storage } = globalThis.browser ?? globalThis.chrome;
   const keyPrefix = 'production:';
   const resetPrefix = 'production-reset:';
   // Serialize mutations across game tabs, including resets that race with a pending observation.
@@ -21,23 +22,23 @@
       /^(?:research:global|(?:building|lfbuilding|lfresearch):\d+)$/.test(queue) &&
       (record?.endAt === null || Number.isFinite(record?.endAt))
     ).map(([queue, record]) => [keyPrefix + scope + ':' + queue, record]);
-    const stored = await browser.storage.local.get([resetKey, ...entries.map(([key]) => key)]);
+    const stored = await storage.local.get([resetKey, ...entries.map(([key]) => key)]);
     if (seenAt <= (stored[resetKey] ?? 0)) return;
     const changes = Object.fromEntries(entries
       .filter(([key]) => !(stored[key]?.seenAt >= seenAt))
       .map(([key, record]) => [key, { ...record, scope, seenAt, universe }]));
-    if (Object.keys(changes).length) await browser.storage.local.set(changes);
+    if (Object.keys(changes).length) await storage.local.set(changes);
   }
 
   async function reset (scope) {
     const resetAt = Date.now();
     const prefix = keyPrefix + scope + ':';
-    const keys = Object.keys(await browser.storage.local.get(null)).filter(key => key.startsWith(prefix));
-    if (keys.length) await browser.storage.local.remove(keys);
-    await browser.storage.local.set({ [resetPrefix + scope]: resetAt });
+    const keys = Object.keys(await storage.local.get(null)).filter(key => key.startsWith(prefix));
+    if (keys.length) await storage.local.remove(keys);
+    await storage.local.set({ [resetPrefix + scope]: resetAt });
   }
 
-  browser.runtime.onMessage.addListener((message, sender) => {
+  runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type !== 'uipp-production-save' && message?.type !== 'uipp-production-reset') return;
     const scope = accountScope(sender.url, message.playerId);
     if (!scope) return;
@@ -48,6 +49,7 @@
       }
     });
     pending = change.catch(() => {});
-    return change;
+    change.then(() => sendResponse(null), error => sendResponse({ error: String(error) }));
+    return true;
   });
 })();

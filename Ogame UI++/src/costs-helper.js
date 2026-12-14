@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addCostsHelperInterval = function _addCostsHelperInterval () {
     var planner = window.uipp_upgradePlanner;
@@ -88,6 +88,7 @@ var fn = function () {
         coords: window._getCurrentPlanetCoordinates(),
         isMoon: Boolean(document.querySelector('meta[name=ogame-planet-type][content=moon]'))
       };
+      var targetKey = '[' + target.coords.join(':') + ']' + (target.isMoon ? 'L' : '');
       var colonies = transport?.sources(window.config.my?.planets || {}, target) || [];
       var { panel, update } = window.uipp_upgradePlannerView.createSidebar(colonies.length > 0, refreshTiming);
       var timingTimer;
@@ -159,6 +160,9 @@ var fn = function () {
         var planetId = document.querySelector('meta[name=ogame-planet-id]')?.content;
         var slot = planner.queueSlot(planner.queueTimings(), technologyId, planetId, now);
         var balances = planner.snapshot(resources, now, true, trackedResources);
+        var settings = window.uipp_resourceSettings?.forEstimate(window.config.my?.planets?.[targetKey], {
+          ...balances, energy: planner.number(window.uipp_readResourceBar?.()?.energy?.amount) ?? resources.energy
+        }, now);
         var lifeforms = requiredPopulation && population.estimate(requiredPopulation, technologyId, now, trackedPopulation);
         var wait = lifeforms?.seconds ?? 0;
         var earliest = Math.max(slot.seconds, Number.isFinite(wait) ? wait : 0);
@@ -169,7 +173,7 @@ var fn = function () {
           ((lifeforms?.needsHousing || lifeforms?.needsFood) && estimate.seconds > 0);
         var conditional = unavailable && lifeforms?.missing > 0;
         update({
-          estimate, slot, now, unavailable, conditional, duration, lifeforms,
+          estimate, slot, now, unavailable, conditional, duration, lifeforms, settings,
           showSlot: technologyId > 0 && (!unavailable || Boolean(lifeforms)),
           canStart: technologyId > 0 && !populationBlocksStart && (!unavailable || conditional),
           compareTransport: reserve => transport.compare({
@@ -239,9 +243,4 @@ var fn = function () {
       }
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

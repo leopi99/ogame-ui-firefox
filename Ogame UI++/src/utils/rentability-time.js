@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._getRentabilityTime = function _getRentabilityTime (type, currentProd, level) {
     var currentHourlyProd = currentProd * 3600;
@@ -43,9 +43,4 @@ var fn = function () {
 
     return Math.floor(rentabilityTime);
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

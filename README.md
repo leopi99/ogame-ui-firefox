@@ -2,7 +2,15 @@
 
 Independent fork of [Chewbaka's OGame UI++ for Firefox](https://github.com/Chewbaka69/ogame-ui-firefox), originally based on [eswak's OGame UI++ for Chrome](https://github.com/eswak/chrome-ogame-ui-extension). The original Firefox version is available on [Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ogame-ui-extension/). The extension includes these attributions in [CREDITS.md](Ogame%20UI%2B%2B/CREDITS.md).
 
-A Firefox extension that enhances the OGame interface by adding elements and menu entries.
+An extension for Firefox and Chromium that adds a planner, production statistics and other tools to the OGame interface.
+
+## Chromium build
+
+Run `npm run build:chromium` from the repository root. It copies the shared extension source to `dist/chromium/` and generates a Manifest V3 manifest from the Firefox manifest. The build requires Chromium 146 or later for the native HTML Sanitizer API.
+
+In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select `dist/chromium/`. Reload the OGame tab after loading the extension. When updating a local installation, rebuild to the same directory and use **Reload** in the extensions manager.
+
+The ChatGPT desktop app uses Chromium. Local installation there depends on whether the built-in browser exposes its extensions manager and **Load unpacked** for your workspace. See [OpenAI's browser extension availability documentation](https://help.openai.com/en/articles/20001535-managing-chatgpt-desktop-browser-policies-with-mdm).
 
 ## Firefox signing
 
@@ -27,7 +35,7 @@ Source repository for this fork: [leopi99/ogame-ui-firefox](https://github.com/l
 
 The extension runs on HTTPS OGame pages. The statistics, planner and PNG export run locally. Nearby Idles refreshes public XML snapshots on demand from the same OGame server using GET with credentials and the referrer omitted. The request paths contain fixed public API parameters. The extension sends no account data, notes, telemetry or images.
 
-The code runs as shipped, with no minified dependencies. Charts are built with local SVG elements. The extension reads the production rate from OGame's resource bar. When that rate is missing, it reads OGame's tooltip using Firefox's HTML Sanitizer API and a detached template.
+The code runs as shipped, with no minified dependencies. Charts are built with local SVG elements. The extension reads the production rate from OGame's resource bar. When that rate is missing, it reads OGame's tooltip using the browser's native HTML Sanitizer API and a detached template.
 
 The original Firefox extension's code was released under [MPL 2.0](https://addons.mozilla.org/en-US/firefox/addon/ogame-ui-extension/versions/). The license text is included in `Ogame UI++/LICENSE`.
 

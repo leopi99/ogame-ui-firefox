@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   const resources = ['metal', 'crystal', 'deuterium'];
@@ -47,9 +47,4 @@ var fn = function () {
   }
 
   window.uipp_statsModel = { summarizePlanets, simulatedConstruction };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

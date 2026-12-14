@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addShipHelperInterval = function _addShipHelperInterval () {
     setInterval(function () {
@@ -64,9 +64,4 @@ var fn = function () {
       }
     }, 100);
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

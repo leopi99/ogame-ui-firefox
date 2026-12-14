@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window._addTabIdlePlayers = function _addTabIdlePlayers () {
@@ -210,9 +210,4 @@ var fn = function () {
     }
 
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

@@ -11,7 +11,8 @@
     "test:unit": "node --test tests/*.test.cjs",
     "test:browser": "node --test tests/*.browser.cjs",
     "check": "npm run lint && npm run lint:extension && npm test",
-    "build": "web-ext build --source-dir \"Ogame UI++\" --artifacts-dir dist --overwrite-dest"
+    "build": "web-ext build --source-dir \"Ogame UI++\" --artifacts-dir dist --overwrite-dest",
+    "build:chromium": "node scripts/build-chromium.cjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

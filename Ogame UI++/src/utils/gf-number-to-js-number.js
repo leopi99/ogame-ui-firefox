@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._gfNumberToJsNumber = function _gfNumberToJsNumber (num) {
     // note: this won't work over 1000 billions
@@ -34,9 +34,4 @@ var fn = function () {
       return num;
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

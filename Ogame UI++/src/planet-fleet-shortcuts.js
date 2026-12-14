@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addPlanetFleetShortcuts = function _addPlanetFleetShortcuts () {
     $('div#planetList > .smallplanet').each(function (_, planet) {
@@ -42,9 +42,4 @@ var fn = function () {
       return trimmedCoords.split(':');
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

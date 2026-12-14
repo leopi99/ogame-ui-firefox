@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   const hour = 3600000;
@@ -104,9 +104,4 @@ var fn = function () {
     pending ||= read().finally(() => { pending = null; });
     return pending;
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

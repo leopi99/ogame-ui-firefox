@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   const planner = window.uipp_upgradePlanner;
@@ -125,9 +125,4 @@ var fn = function () {
   }
 
   window.uipp_transportPlanner = { sources, compare };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

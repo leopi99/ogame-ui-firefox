@@ -37,17 +37,30 @@
         "persistent": false
     },
     "default_locale":"en",
-    "content_scripts":[
+    "content_scripts": [
         {
-            "css":[
-                "src/production/summary.css"
+            "css": [
+                "src/production/summary.css",
+                "style.css"
             ],
-            "js":[
+            "js": [
+                "src/production/asset-root.js",
+                "src/production/summary.js",
+                "src/production/page.js"
+            ],
+            "matches": [
+                "https://*.ogame.gameforge.com/game/*"
+            ],
+            "run_at": "document_idle"
+        },
+        {
+            "js": [
                 "src/utils/edit-note.js",
                 "src/utils/toggle-ignore-planet.js",
                 "src/utils/formatter-number.js",
                 "src/utils/formatter-time.js",
                 "src/utils/get-current-planet-coordinates.js",
+                "src/utils/resource-settings.js",
                 "src/utils/get-current-planet-resources.js",
                 "src/utils/get-resources-worth.js",
                 "src/utils/gf-number-to-js-number.js",
@@ -84,15 +97,13 @@
                 "src/utils/stats-model.js",
                 "src/tab-stats.js",
                 "src/tab-topflop.js",
-                "style.js",
-                "main.js",
-                "src/production/summary.js",
-                "src/production/page.js"
+                "main.js"
             ],
-            "matches":[
+            "matches": [
                 "https://*.ogame.gameforge.com/game/*"
             ],
-            "run_at":"document_idle"
+            "run_at": "document_idle",
+            "world": "MAIN"
         }
     ],
     "web_accessible_resources":[

@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addGalaxyPlayersPlanetsInterval = function _addGalaxyPlayersPlanetsInterval () {
     if (document.location.href.indexOf('galaxy') === -1) {
@@ -91,9 +91,4 @@ var fn = function () {
       });
     }, 100);
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

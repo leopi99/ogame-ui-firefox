@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._toggleIgnorePlanet = function _toggleIgnorePlanet (galaxy, system, position) {
     window.config.ignoredPlanets = window.config.ignoredPlanets || {};
@@ -14,9 +14,4 @@ var fn = function () {
 
     window._saveConfig();
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

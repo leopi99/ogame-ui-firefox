@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addPlanetsNotes = function _addPlanetsNotes () {
     // don't do anything if we're not on the messages page
@@ -68,9 +68,4 @@ var fn = function () {
       return trimmedCoords.length === 3 ? trimmedCoords.join(':') : null;
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

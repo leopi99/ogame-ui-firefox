@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window._downloadStatsImage = async function (planets, totals) {
@@ -63,9 +63,4 @@ var fn = function () {
       setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

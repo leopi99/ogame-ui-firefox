@@ -1,12 +1,13 @@
 (() => {
   'use strict';
 
+  const { i18n, storage } = globalThis.browser ?? globalThis.chrome;
   const { keyPrefix, language, fromStorage, render, dateLabel, staleAfter } = globalThis.uippProduction;
   const panel = document.querySelector('#production');
   const picker = document.querySelector('#universe-picker');
   const select = document.querySelector('#universe');
   const snapshot = document.querySelector('#snapshot');
-  const locale = browser.i18n.getUILanguage();
+  const locale = i18n.getUILanguage();
   const t = language(locale);
   const preference = 'uipp-production-scope';
   document.documentElement.lang = locale;
@@ -18,7 +19,7 @@
   async function load () {
     const id = ++latestLoad;
     try {
-      const values = await browser.storage.local.get(null);
+      const values = await storage.local.get(null);
       if (id !== latestLoad) return;
       renderSnapshot(values);
     } catch {
@@ -81,11 +82,11 @@
   function storageChanged (changes, area) {
     if (area === 'local' && Object.keys(changes).some(key => key.startsWith(keyPrefix))) load();
   }
-  browser.storage.onChanged.addListener(storageChanged);
+  storage.onChanged.addListener(storageChanged);
   const timer = setInterval(() => update?.(), 1000);
   window.addEventListener('pagehide', () => {
     clearInterval(timer);
-    browser.storage.onChanged.removeListener(storageChanged);
+    storage.onChanged.removeListener(storageChanged);
   }, { once: true });
   load();
 })();

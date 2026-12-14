@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._gfTimeToTimestamp = function _gfTimeToTimestamp (str) {
     var parts = str.split(' ').reverse();
@@ -33,9 +33,4 @@ var fn = function () {
 
     return timestamp;
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

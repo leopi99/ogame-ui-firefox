@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   const planner = window.uipp_upgradePlanner;
@@ -142,7 +142,7 @@ var fn = function () {
     return section;
   }
 
-  function sidebarTiming ({ estimate, slot, now, showSlot, canStart, unavailable, conditional, duration, lifeforms }) {
+  function sidebarTiming ({ estimate, slot, now, showSlot, canStart, unavailable, conditional, duration, lifeforms, settings }) {
     const section = element('div', undefined, { class: 'uipp-estimate-timing' });
     const summary = element('dl', undefined, { class: 'uipp-estimate-summary' });
     const starting = canStart && Number.isFinite(estimate.seconds);
@@ -185,6 +185,13 @@ var fn = function () {
       else if (slot.status === 'idle') {
         prerequisites.append(sidebarMetric(slotLabel, t('SIDEBAR_QUEUE_IDLE'), date((slot.seenAt - now) / 1000, now)));
       } else prerequisites.append(sidebarMetric(slotLabel, t('SIDEBAR_CHECK')));
+    }
+    if (Number.isFinite(settings?.factor) && settings.factor < 100) {
+      const factor = (settings.factor / 100).toLocaleString(window._getUippLanguage(), {
+        style: 'percent', maximumFractionDigits: 2
+      });
+      prerequisites.append(sidebarMetric(window._translate('STATS_PRODUCTION_FACTOR'), factor,
+        t('RATE_NOTE', { energy: quantity(settings.energy.balance) }), 'warning'));
     }
     section.append(prerequisites);
     return section;
@@ -389,6 +396,9 @@ var fn = function () {
     lifeformBonus.addEventListener('input', renderRows);
     renderRows();
     section.append(element('p', t('COMPARISON_NOTE')));
+    if (planets.some(planet => planet.plans.some(plan => plan.measuredMine))) {
+      section.append(element('p', t('MINE_OBSERVATION_NOTE')));
+    }
     return renderRows;
   }
 
@@ -765,9 +775,4 @@ var fn = function () {
   }
 
   window.uipp_upgradePlannerView = { render, createSidebar };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

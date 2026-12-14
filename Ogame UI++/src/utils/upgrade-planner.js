@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   const resources = ['metal', 'crystal', 'deuterium'];
@@ -246,7 +246,19 @@ var fn = function () {
     return resourceCosts(costs.map(value => type === 'astrophysics' ? Math.round(value / 100) * 100 : Math.floor(value)));
   }
 
-  function mineGain (planet, mine, level) {
+  function mineGrowth (level) {
+    return 1.1 * (level + 1) / level - 1;
+  }
+
+  function mineReading (settings, mine, level) {
+    const reading = settings?.mines?.[mine];
+    return level > 0 && reading?.level === level ? reading : null;
+  }
+
+  function mineGain (planet, mine, level, reading) {
+    if (Number.isFinite(reading?.hourly) && reading.hourly >= 0) {
+      return reading.hourly * mineGrowth(level - 1) / 3600;
+    }
     if (!window.config.universe || !(Number(window.config.universe.speed) > 0)) return null;
     const observed = number(planet.resources[mine].prod);
     const before = window.uipp_getProduction(mine, level - 1, planet.averageTemp);
@@ -256,7 +268,10 @@ var fn = function () {
     return Math.max(0, (after - before) * (level > 1 ? observed / before : 1 / 3600));
   }
 
-  function mineEnergy (mine, level) {
+  function mineEnergy (mine, level, reading) {
+    if (Number.isFinite(reading?.energy) && reading.energy <= 0) {
+      return Math.ceil(-reading.energy * mineGrowth(level - 1));
+    }
     const factor = mine === 'deuterium' ? 20 : 10;
     const consumption = n => Math.ceil(factor * n * 1.1 ** n);
     return consumption(level) - consumption(level - 1);
@@ -295,10 +310,17 @@ var fn = function () {
     let measured = false;
     for (const colony of affected) {
       const energy = number(colony.resources.energy);
+      const settings = window.uipp_resourceSettings?.forEstimate(colony);
       resources.forEach((resource, index) => {
         const bonus = plan.productionBonus[index];
         if (!bonus) return;
         const level = knownLevel(colony, index + 1);
+        const reading = mineReading(settings, resource, level);
+        if (energy >= 0 && energy !== null && Number.isFinite(reading?.hourly) && reading.hourly >= 0) {
+          totals[resource] += reading.hourly * bonus * multiplier / (3600 * 100);
+          measured = true;
+          return;
+        }
         const base = level === null ? null : baseMineOutput(colony, resource, level, speed);
         const observed = number(colony.resources[resource]?.prod);
         if (energy === null || energy < 0 || !Number.isFinite(base) || observed === null) {
@@ -497,6 +519,7 @@ var fn = function () {
 
   function candidates (planet) {
     const result = [];
+    const settings = window.uipp_resourceSettings?.forEstimate(planet);
     const ids = new Set([...Object.keys(mines), ...Object.keys(research), ...Object.keys(planet.planningUpgrades || {})]);
     for (const key of ids) {
       const id = Number(key);
@@ -515,6 +538,7 @@ var fn = function () {
       const timerKey = mine ? '[' + planet.coords.join(':') + ']-' + mine : ({ 122: 'plasma', 124: 'astro' })[id];
       const productionBonus = productionBonuses[id];
       const globalProduction = id === 122 || !!productionBonus && Math.floor(id / 100) % 10 === 2;
+      const reading = mine ? mineReading(settings, mine, current) : null;
       result.push({
         id,
         next,
@@ -523,10 +547,11 @@ var fn = function () {
         costs: detail?.costs || modeledCosts(type, next),
         estimatedCost: !detail,
         duration: detail?.duration ?? null,
-        energy: detail?.energy ?? (mine ? mineEnergy(mine, next) : (globalProduction ? 0 : null)),
-        energyBalance: number(planet.resources.energy),
+        energy: detail?.energy ?? (mine ? mineEnergy(mine, next, reading) : (globalProduction ? 0 : null)),
+        energyBalance: settings?.energy.balance ?? number(planet.resources.energy),
         requiredEnergy: detail?.requiredEnergy ?? null,
-        gain: mine ? mineGain(planet, mine, next) : null,
+        gain: mine ? mineGain(planet, mine, next, reading) : null,
+        measuredMine: Number.isFinite(reading?.hourly) && reading.hourly >= 0,
         productionBonus,
         globalProduction,
         requiredLevels,
@@ -544,9 +569,4 @@ var fn = function () {
     simulate, timeline, readLevels, observe, candidates, productionGain, goalIds, maxGoalLevel, knownLevel,
     goalPath, defenseOptions, blocked, energyShortfall, compareProduction
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

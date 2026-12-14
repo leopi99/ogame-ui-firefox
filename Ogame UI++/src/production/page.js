@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const { runtime, storage } = globalThis.browser ?? globalThis.chrome;
   const { keyPrefix, staleAfter, language, fromStorage, render } = globalThis.uippProduction;
   const panelSelector = '[data-uipp-production]';
   const boxes = {
@@ -24,6 +25,11 @@
   let renderedPanel;
 
   const focused = () => document.visibilityState === 'visible' && document.hasFocus();
+
+  async function sendProductionMessage (message) {
+    const reply = await runtime.sendMessage(message);
+    if (reply?.error) throw new Error(reply.error);
+  }
   const meta = name => document.querySelector('meta[name="' + name + '"]')?.content;
   const clean = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 120);
   const numericId = value => /^\d+$/.test(value || '') ? value : null;
@@ -219,11 +225,11 @@
     try {
       if (changed) {
         queueTimingsPending = true;
-        await browser.runtime.sendMessage({ type: 'uipp-production-save', playerId, universe, seenAt: now, records });
+        await sendProductionMessage({ type: 'uipp-production-save', playerId, universe, seenAt: now, records });
         saved = true;
       }
       if ((!queueTimingsPending && (!panel || panel === renderedPanel)) || !focused() || id !== latestRead) return;
-      const values = await browser.storage.local.get(null);
+      const values = await storage.local.get(null);
       if (!focused() || id !== latestRead) return;
       publishQueueTimings(values, scope);
       queueTimingsPending = false;
@@ -303,7 +309,7 @@
   window.addEventListener('pageshow', syncFocus);
   window.addEventListener('pagehide', pause);
   document.addEventListener('visibilitychange', syncFocus);
-  browser.storage.onChanged.addListener((changes, area) => {
+  storage.onChanged.addListener((changes, area) => {
     const playerId = numericId(meta('ogame-player-id'));
     const prefix = keyPrefix + location.hostname + ':' + playerId + ':';
     if (area !== 'local' || !playerId || !Object.keys(changes).some(key => key.startsWith(prefix))) return;
@@ -318,7 +324,7 @@
     if (!playerId || !settings?.querySelector('#reset-all:checked')) return;
     const status = settings.querySelector('[data-uipp-reset-status]');
     try {
-      await browser.runtime.sendMessage({ type: 'uipp-production-reset', playerId });
+      await sendProductionMessage({ type: 'uipp-production-reset', playerId });
       if (status) status.textContent = status.dataset.success;
     } catch (error) {
       if (status) status.textContent = status.dataset.failure;

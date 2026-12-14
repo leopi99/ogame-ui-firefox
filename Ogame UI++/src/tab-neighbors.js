@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window._addTabNeighbors = function _addTabNeighbors () {
@@ -132,9 +132,4 @@ var fn = function () {
       window._insertHtml($wrapper);
     });
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

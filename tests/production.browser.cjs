@@ -12,7 +12,7 @@ const files = file => fs.readFileSync(path.join(root, file), 'utf8');
 function productionStorage () {
   const values = {};
   const pages = new Set();
-  let handle;
+  let onMessage;
 
   function publish (changes) {
     for (const page of pages) {
@@ -44,9 +44,15 @@ function productionStorage () {
   };
   vm.runInNewContext(files('src/production/storage.js'), {
     URL, Date, browser: { storage: { local: storage }, runtime: { onMessage: {
-      addListener (listener) { handle = listener; }
+      addListener (listener) { onMessage = listener; }
     } } }
   });
+  function handle (message, sender) {
+    let respond;
+    const response = new Promise(resolve => { respond = resolve; });
+    if (onMessage(message, sender, respond) === true) return response;
+  }
+
   return { values, broadcasts: pages, handle };
 }
 

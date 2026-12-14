@@ -19,6 +19,10 @@ export default [
     }
   },
   {
+    files: ['scripts/**/*.cjs'],
+    languageOptions: { globals: globals.node }
+  },
+  {
     files: ['tests/**/*.cjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } }
   }

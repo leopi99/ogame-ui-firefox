@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   const series = [
@@ -119,9 +119,4 @@ var fn = function () {
     renderSplit(breakdown.graph, scores);
     container.replaceChildren(legend(), timeline.figure, breakdown.figure);
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

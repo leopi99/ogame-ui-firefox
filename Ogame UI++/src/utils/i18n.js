@@ -1,7 +1,17 @@
-var fn = function () {
+(() => {
   'use strict';
   var translations = {
     it: {
+      STATS_PRODUCTION_DETAILS: "Dettaglio produzione ed energia",
+      STATS_PRODUCTION_READ: "Apri Impostazioni risorse sul pianeta per aggiornare questi dati.",
+      STATS_PRODUCTION_SOURCE: "Fonte",
+      STATS_PRODUCTION_FACTOR: "Fattore di produzione",
+      STATS_ENERGY_GENERATED: "Energia prodotta",
+      STATS_ENERGY_USED: "Energia consumata",
+      STATS_ENERGY_BALANCE: "Saldo energetico",
+      STATS_PRODUCTION_SEEN: "Rilevato il {date}",
+      PLAN_RATE_NOTE: "Saldo energetico {energy}. I tempi usano la produzione ridotta.",
+      PLAN_MINE_OBSERVATION_NOTE: "Le stime basate sulle Impostazioni risorse proiettano il contributo della singola miniera. Le variazioni dei bonus separati sono escluse.",
       RESET_HISTORY: 'Cancella lo storico dei punteggi salvato',
       STATS_HISTORY_UNAVAILABLE: 'Storico dei punteggi insufficiente',
       RESET_PRODUCTION_SUCCESS: 'Rilevazioni di produzione cancellate per questo account.',
@@ -268,6 +278,16 @@ var fn = function () {
       PLAN_ASTRO: 'Astrofisica',
     },
     fr: {
+      STATS_PRODUCTION_DETAILS: "Détail de la production et de l’énergie",
+      STATS_PRODUCTION_READ: "Ouvrez les paramètres des ressources de la planète pour actualiser ces données.",
+      STATS_PRODUCTION_SOURCE: "Source",
+      STATS_PRODUCTION_FACTOR: "Facteur de production",
+      STATS_ENERGY_GENERATED: "Énergie produite",
+      STATS_ENERGY_USED: "Énergie consommée",
+      STATS_ENERGY_BALANCE: "Solde énergétique",
+      STATS_PRODUCTION_SEEN: "Relevé le {date}",
+      PLAN_RATE_NOTE: "Solde énergétique {energy}. Les délais tiennent compte de la production réduite.",
+      PLAN_MINE_OBSERVATION_NOTE: "Les estimations fondées sur les paramètres des ressources projettent la production de chaque mine. Les variations des bonus affichés séparément sont exclues.",
       RESET_HISTORY: 'Effacer l’historique des scores enregistré',
       STATS_HISTORY_UNAVAILABLE: 'Historique des scores insuffisant',
       RESET_PRODUCTION_SUCCESS: 'Les relevés de production de ce compte ont été effacés.',
@@ -412,6 +432,16 @@ var fn = function () {
       STATS_RATIO: 'Ratio de production (rapport au '
     },
     en: {
+      STATS_PRODUCTION_DETAILS: "Production and energy breakdown",
+      STATS_PRODUCTION_READ: "Open Resource Settings on the planet to update these figures.",
+      STATS_PRODUCTION_SOURCE: "Source",
+      STATS_PRODUCTION_FACTOR: "Production factor",
+      STATS_ENERGY_GENERATED: "Energy generated",
+      STATS_ENERGY_USED: "Energy used",
+      STATS_ENERGY_BALANCE: "Energy balance",
+      STATS_PRODUCTION_SEEN: "Recorded {date}",
+      PLAN_RATE_NOTE: "Energy balance {energy}. Timings use the reduced production rate.",
+      PLAN_MINE_OBSERVATION_NOTE: "Estimates based on Resource Settings project the individual mine’s output. Changes to separately listed bonuses are excluded.",
       RESET_HISTORY: 'Clear saved score history',
       STATS_HISTORY_UNAVAILABLE: 'Insufficient saved score history',
       RESET_PRODUCTION_SUCCESS: 'Production records for this account were cleared.',
@@ -677,6 +707,16 @@ var fn = function () {
       STATS_RATIO: 'Production ratio (relative to '
     },
     es: {
+      STATS_PRODUCTION_DETAILS: "Desglose de producción y energía",
+      STATS_PRODUCTION_READ: "Abre los ajustes de recursos del planeta para actualizar estos datos.",
+      STATS_PRODUCTION_SOURCE: "Fuente",
+      STATS_PRODUCTION_FACTOR: "Factor de producción",
+      STATS_ENERGY_GENERATED: "Energía generada",
+      STATS_ENERGY_USED: "Energía consumida",
+      STATS_ENERGY_BALANCE: "Saldo energético",
+      STATS_PRODUCTION_SEEN: "Registrado el {date}",
+      PLAN_RATE_NOTE: "Saldo energético {energy}. Los plazos usan la producción reducida.",
+      PLAN_MINE_OBSERVATION_NOTE: "Las estimaciones basadas en los ajustes de recursos proyectan la producción de cada mina. Se excluyen los cambios de las bonificaciones indicadas por separado.",
       RESET_HISTORY: 'Borrar el historial de puntuaciones guardado',
       STATS_HISTORY_UNAVAILABLE: 'Historial de puntuaciones insuficiente',
       RESET_PRODUCTION_SUCCESS: 'Se han borrado los registros de producción de esta cuenta.',
@@ -802,6 +842,16 @@ var fn = function () {
       STATS_RATIO: 'Relación de producción (en comparación con'
     },
     tr: {
+      STATS_PRODUCTION_DETAILS: "Üretim ve enerji ayrıntıları",
+      STATS_PRODUCTION_READ: "Bu verileri güncellemek için gezegenin kaynak ayarlarını açın.",
+      STATS_PRODUCTION_SOURCE: "Kaynak",
+      STATS_PRODUCTION_FACTOR: "Üretim katsayısı",
+      STATS_ENERGY_GENERATED: "Üretilen enerji",
+      STATS_ENERGY_USED: "Tüketilen enerji",
+      STATS_ENERGY_BALANCE: "Enerji dengesi",
+      STATS_PRODUCTION_SEEN: "Kayıt zamanı {date}",
+      PLAN_RATE_NOTE: "Enerji dengesi {energy}. Süreler düşen üretim hızına göre hesaplanır.",
+      PLAN_MINE_OBSERVATION_NOTE: "Kaynak ayarlarına dayanan tahminler ilgili madenin üretimini öngörür. Ayrı gösterilen bonusların değişimi hesaba katılmaz.",
       RESET_HISTORY: 'Kaydedilen puan geçmişini sil',
       STATS_HISTORY_UNAVAILABLE: 'Kayıtlı puan geçmişi yetersiz',
       RESET_PRODUCTION_SUCCESS: 'Bu hesabın üretim kayıtları silindi.',
@@ -927,6 +977,16 @@ var fn = function () {
       STATS_RATIO: 'Üretim Oranı (İlişki: '
     },
     de: {
+      STATS_PRODUCTION_DETAILS: "Aufschlüsselung von Produktion und Energie",
+      STATS_PRODUCTION_READ: "Öffne die Rohstoffeinstellungen des Planeten, um diese Daten zu aktualisieren.",
+      STATS_PRODUCTION_SOURCE: "Quelle",
+      STATS_PRODUCTION_FACTOR: "Produktionsfaktor",
+      STATS_ENERGY_GENERATED: "Erzeugte Energie",
+      STATS_ENERGY_USED: "Verbrauchte Energie",
+      STATS_ENERGY_BALANCE: "Energiebilanz",
+      STATS_PRODUCTION_SEEN: "Erfasst am {date}",
+      PLAN_RATE_NOTE: "Energiebilanz {energy}. Die Zeiten basieren auf der reduzierten Produktion.",
+      PLAN_MINE_OBSERVATION_NOTE: "Schätzungen anhand der Rohstoffeinstellungen rechnen den Ertrag der einzelnen Mine hoch. Änderungen separat ausgewiesener Boni bleiben unberücksichtigt.",
       RESET_HISTORY: 'Gespeicherten Punkteverlauf löschen',
       STATS_HISTORY_UNAVAILABLE: 'Zu wenig gespeicherte Punktedaten',
       RESET_PRODUCTION_SUCCESS: 'Die Produktionsdaten für dieses Konto wurden gelöscht.',
@@ -1071,6 +1131,16 @@ var fn = function () {
       STATS_RATIO: 'Produktionsverhältnis (relativ zu '
     },
     pl: {
+      STATS_PRODUCTION_DETAILS: "Szczegóły produkcji i energii",
+      STATS_PRODUCTION_READ: "Otwórz ustawienia surowców planety, aby zaktualizować te dane.",
+      STATS_PRODUCTION_SOURCE: "Źródło",
+      STATS_PRODUCTION_FACTOR: "Współczynnik produkcji",
+      STATS_ENERGY_GENERATED: "Wyprodukowana energia",
+      STATS_ENERGY_USED: "Zużyta energia",
+      STATS_ENERGY_BALANCE: "Bilans energii",
+      STATS_PRODUCTION_SEEN: "Odczyt z {date}",
+      PLAN_RATE_NOTE: "Bilans energii {energy}. Czasy uwzględniają obniżoną produkcję.",
+      PLAN_MINE_OBSERVATION_NOTE: "Szacunki oparte na ustawieniach surowców prognozują wydobycie danej kopalni. Pomijają zmiany osobno wykazanych premii.",
       RESET_HISTORY: 'Usuń zapisaną historię punktów',
       STATS_HISTORY_UNAVAILABLE: 'Za mało danych o historii punktów',
       RESET_PRODUCTION_SUCCESS: 'Wyczyszczono dane produkcji tego konta.',
@@ -1234,9 +1304,4 @@ var fn = function () {
 
     return ret;
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

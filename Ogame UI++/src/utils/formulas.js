@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window.uipp_getDistance = function (c1, c2, universe = window.config.universe) {
@@ -97,9 +97,4 @@ var fn = function () {
       return null;
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

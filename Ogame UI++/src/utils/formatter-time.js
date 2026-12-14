@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._time = function _time (seconds, increment) {
     if (!increment) {
@@ -68,9 +68,4 @@ var fn = function () {
 
     return ret;
   }
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

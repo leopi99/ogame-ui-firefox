@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window._addTabTopflop = function _addTabTopflop () {
@@ -108,9 +108,4 @@ var fn = function () {
       window._insertHtml($wrapper);
     });
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

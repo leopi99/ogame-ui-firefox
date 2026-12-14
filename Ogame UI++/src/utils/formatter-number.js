@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._num = function _num (n, increment, max) {
     if (n && n.map) {
@@ -74,9 +74,4 @@ var fn = function () {
     var pref = prefixes[idx];
     return Math.round(num / dividers[idx] * mul) / mul * sign + pref;
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   // Housing and food-production factors from Gameforge's LFMaster_Global.xlsx.
@@ -101,9 +101,4 @@ var fn = function () {
   }
 
   window.uipp_lifeformPopulation = { requirement, estimate };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

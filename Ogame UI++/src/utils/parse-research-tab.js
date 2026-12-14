@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window._parseResearchTab = function _parseResearchTab () {
@@ -16,9 +16,4 @@ var fn = function () {
     
     window._saveConfig();
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

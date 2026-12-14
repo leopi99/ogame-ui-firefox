@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._getConfig = getConfig;
   window._saveConfig = saveConfig;
@@ -135,9 +135,4 @@ var fn = function () {
       console.warn('OGame Colony Ledger could not reset its configuration', error);
     }
   }
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

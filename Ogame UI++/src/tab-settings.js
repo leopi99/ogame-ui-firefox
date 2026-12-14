@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._setTradeRate = function _setTradeRate (i, n) {
     if (isNaN(Number(n.replace(',', '.')))) {
@@ -157,9 +157,4 @@ var fn = function () {
       $wrapper.append($resetWrapper);
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

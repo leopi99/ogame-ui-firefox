@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window._appendSavedUniverseNotice = function ($wrapper) {
@@ -110,9 +110,4 @@ var fn = function () {
       '</div>'
     ].join('');
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

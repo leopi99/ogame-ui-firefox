@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   window.uipp_getResourcesWorth = function uipp_getResourcesWorth () {
@@ -19,9 +19,4 @@ var fn = function () {
       ) / 100
     };
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

@@ -1,43 +1,42 @@
-// add image url object
-var uipp_images = {
-  stay: browser.runtime.getURL('img/mission-stay.jpg'),
-  ship: browser.runtime.getURL('img/mission-ship.jpg'),
-  metal: browser.runtime.getURL('img/mine-metal.png'),
-  crystal: browser.runtime.getURL('img/mine-crystal.png'),
-  deuterium: browser.runtime.getURL('img/mine-deuterium.png'),
-  astrophysics: browser.runtime.getURL('img/tech-astro.png'),
-  plasma: browser.runtime.getURL('img/tech-plasma.png'),
-  features: {
-    alliance: browser.runtime.getURL('img/features/alliance.png'),
-    charts: browser.runtime.getURL('img/features/charts.png'),
-    deploytransport: browser.runtime.getURL('img/features/deploytransport.png'),
-    galaxy: browser.runtime.getURL('img/features/galaxy.png'),
-    minetext: browser.runtime.getURL('img/features/minetext.png'),
-    missingresources: browser.runtime.getURL('img/features/missingresources.png'),
-    nextbuilds: browser.runtime.getURL('img/features/nextbuilds.png'),
-    solarsat: browser.runtime.getURL('img/features/solarsat.png'),
-    ship: browser.runtime.getURL('img/features/ship.png'),
-    stats: browser.runtime.getURL('img/features/stats.png'),
-    storagetime: browser.runtime.getURL('img/features/storagetime.png'),
-    topeco: browser.runtime.getURL('img/features/topeco.png'),
-    topfleet: browser.runtime.getURL('img/features/topfleet.png'),
-    topgeneral: browser.runtime.getURL('img/features/topgeneral.png'),
-    topresearch: browser.runtime.getURL('img/features/topresearch.png')
-  },
-  resources: {
-    metal: browser.runtime.getURL('img/resources/metal.png'),
-    crystal: browser.runtime.getURL('img/resources/crystal.png'),
-    deuterium: browser.runtime.getURL('img/resources/deuterium.png')
-  }
-};
-var imgScript = document.createElement('script');
-imgScript.textContent = 'var uipp_images = ' + JSON.stringify(uipp_images) + ';';
-(document.head || document.documentElement).appendChild(imgScript);
-imgScript.parentNode.removeChild(imgScript);
-
-// inject main script
-var userscript = function () {
+(() => {
   'use strict';
+
+  // Only the URL of bundled assets crosses from the isolated extension world.
+  const assetRoot = document.documentElement.dataset.uippAssetRoot;
+  if (!/^(?:chrome|moz)-extension:\/\/[a-z0-9-]+\/$/.test(assetRoot)) return;
+  const image = path => assetRoot + path;
+  window.uipp_images = {
+    stay: image('img/mission-stay.jpg'),
+    ship: image('img/mission-ship.jpg'),
+    metal: image('img/mine-metal.png'),
+    crystal: image('img/mine-crystal.png'),
+    deuterium: image('img/mine-deuterium.png'),
+    astrophysics: image('img/tech-astro.png'),
+    plasma: image('img/tech-plasma.png'),
+    features: {
+      alliance: image('img/features/alliance.png'),
+      charts: image('img/features/charts.png'),
+      deploytransport: image('img/features/deploytransport.png'),
+      galaxy: image('img/features/galaxy.png'),
+      minetext: image('img/features/minetext.png'),
+      missingresources: image('img/features/missingresources.png'),
+      nextbuilds: image('img/features/nextbuilds.png'),
+      solarsat: image('img/features/solarsat.png'),
+      ship: image('img/features/ship.png'),
+      stats: image('img/features/stats.png'),
+      storagetime: image('img/features/storagetime.png'),
+      topeco: image('img/features/topeco.png'),
+      topfleet: image('img/features/topfleet.png'),
+      topgeneral: image('img/features/topgeneral.png'),
+      topresearch: image('img/features/topresearch.png')
+    },
+    resources: {
+      metal: image('img/resources/metal.png'),
+      crystal: image('img/resources/crystal.png'),
+      deuterium: image('img/resources/deuterium.png')
+    }
+  };
+
 
   var defaultFeatures = {
     alliance: true,
@@ -71,6 +70,7 @@ var userscript = function () {
     window._setConfigTradeRate();
     window._setConfigMyPlanets();
     window._parseResearchTab();
+    if (window.uipp_resourceSettings.capture()) window._getCurrentPlanetResources();
 
     window.config.features ||= {};
     for (var featureKey in defaultFeatures) {
@@ -132,11 +132,4 @@ var userscript = function () {
   // Nearby Player
   window._addTabIdlePlayers();
   window._addTabNeighbors();
-
-};
-
-// inject user script into the document
-var script = document.createElement('script');
-script.textContent = '(' + userscript + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

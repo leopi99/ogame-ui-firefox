@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
 
   var uippClassName = 'uiEnhancementWindow';
@@ -38,9 +38,4 @@ var fn = function () {
     $('#pageContent #middle > :not(#eventlistcomponent)').hide();
     $('#pageContent #middle').append($wrapper);
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addCurrentPlanetStorageHelper = function _addCurrentPlanetStorageHelper () {
     var resources = window._getCurrentPlanetResources();
@@ -40,9 +40,4 @@ var fn = function () {
       });
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

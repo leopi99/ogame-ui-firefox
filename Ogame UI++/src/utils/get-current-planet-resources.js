@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   var _cachedResources = null;
   var initialResourceBar = null;
@@ -37,32 +37,32 @@ var fn = function () {
       metal: {
         now: 0,
         max: 0,
-        prod: 0,
+        prod: null,
         worth: (
           (Math.min(tradeRate[0], tradeRate[1], tradeRate[2]) / tradeRate[0]) *
           Math.max(tradeRate[0], tradeRate[1], tradeRate[2]) * 100
         ) / 100,
-        level: (currentPlanet && currentPlanet.resources) ? currentPlanet.resources.metal.level : 0
+        level: currentPlanet?.resources?.metal?.level ?? 0
       },
       crystal: {
         now: 0,
         max: 0,
-        prod: 0,
+        prod: null,
         worth: (
           (Math.min(tradeRate[0], tradeRate[1], tradeRate[2]) / tradeRate[1]) *
           Math.max(tradeRate[0], tradeRate[1], tradeRate[2]) * 100
         ) / 100,
-        level: (currentPlanet && currentPlanet.resources) ? currentPlanet.resources.crystal.level : 0
+        level: currentPlanet?.resources?.crystal?.level ?? 0
       },
       deuterium: {
         now: 0,
         max: 0,
-        prod: 0,
+        prod: null,
         worth: (
           (Math.min(tradeRate[0], tradeRate[1], tradeRate[2]) / tradeRate[2]) *
           Math.max(tradeRate[0], tradeRate[1], tradeRate[2]) * 100
         ) / 100,
-        level: (currentPlanet && currentPlanet.resources) ? currentPlanet.resources.deuterium.level : 0
+        level: currentPlanet?.resources?.deuterium?.level ?? 0
       }
     };
 
@@ -81,7 +81,21 @@ var fn = function () {
       const tooltip = document.createElement('template');
       tooltip.setHTML(data.tooltip?.split('|', 2).pop() || '');
       const label = tooltip.content.querySelectorAll('tr')[2]?.querySelector('td span')?.textContent || '';
-      resources[resource].prod = parseInt(label.replace(/−/g, '-').replace(/[^\d-]/g, ''), 10) / 3600;
+      const rate = parseInt(label.replace(/−/g, '-').replace(/[^\d-]/g, ''), 10);
+      if (Number.isFinite(rate)) resources[resource].prod = rate / 3600;
+    }
+
+    const productionSettings = window.uipp_resourceSettings?.forEstimate(currentPlanet, resources);
+    if (productionSettings) {
+      const onResourceSettings = Boolean(document.querySelector('table.listOfResourceSettingsPerPlanet'));
+      resources.energy ??= productionSettings.energy.balance;
+      for (const resource of ['metal', 'crystal', 'deuterium']) {
+        if (!Number.isFinite(dataResources[resource].production)) {
+          resources[resource].prod = productionSettings.hourly[resource] / 3600;
+        }
+        const level = productionSettings.mines?.[resource]?.level;
+        if (onResourceSettings && Number.isInteger(level)) resources[resource].level = level;
+      }
     }
 
     // if on the resources page, update the planet's resource levels
@@ -100,9 +114,4 @@ var fn = function () {
     _cachedResources = resources;
     return resources;
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

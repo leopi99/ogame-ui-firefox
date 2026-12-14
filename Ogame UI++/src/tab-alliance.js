@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addTabAlliance = function _addTabAlliance () {
     if (document.location.href.indexOf('page=alliance') === -1) {
@@ -107,9 +107,4 @@ var fn = function () {
       });
     });
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();

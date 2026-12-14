@@ -5,21 +5,27 @@ const { chromium } = require('playwright');
 
 const extension = path.join(__dirname, '..', 'Ogame UI++');
 
-async function localPage (t, html) {
+async function localPage (t, html, url) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', error => assert.fail(error.message));
   await page.route('**/*', route => {
+    if (url && route.request().url() === url) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: html });
     assert.fail('Unexpected request: ' + route.request().url());
   });
-  await page.setContent(html);
+  if (url) await page.goto(url);
+  else await page.setContent(html);
   await page.addScriptTag({ path: require.resolve('jquery') });
   return page;
 }
 
 async function load (page, files) {
-  for (const file of files) await page.addScriptTag({ path: path.join(extension, file) });
+  for (const file of files) {
+    const options = { path: path.join(extension, file) };
+    if (file.endsWith('.css')) await page.addStyleTag(options);
+    else await page.addScriptTag(options);
+  }
 }
 
 test('the sidebar counts down resources, the queue and population using live production', async t => {
@@ -60,7 +66,7 @@ test('the sidebar counts down resources, the queue and population using live pro
   });
   await load(page, ['src/utils/i18n.js', 'src/utils/formatter-time.js',
     'src/utils/get-current-planet-resources.js', 'src/utils/upgrade-planner.js', 'src/utils/lifeform-population.js',
-    'src/upgrade-planner-view.js', 'src/utils/dom-events.js', 'src/costs-helper.js', 'style.js']);
+    'src/upgrade-planner-view.js', 'src/utils/dom-events.js', 'src/costs-helper.js', 'style.css']);
   await page.evaluate(() => window._addCostsHelperInterval());
 
   const panel = page.locator('.uipp-upgrade-estimates');
@@ -165,7 +171,7 @@ test('the sidebar compares production with a colony transport and respects the s
   });
   await load(page, ['src/utils/i18n.js', 'src/utils/formatter-time.js', 'src/utils/get-current-planet-coordinates.js',
     'src/utils/get-current-planet-resources.js', 'src/utils/formulas.js', 'src/utils/upgrade-planner.js',
-    'src/utils/transport-planner.js', 'src/upgrade-planner-view.js', 'src/utils/dom-events.js', 'src/costs-helper.js', 'style.js']);
+    'src/utils/transport-planner.js', 'src/upgrade-planner-view.js', 'src/utils/dom-events.js', 'src/costs-helper.js', 'style.css']);
   await page.evaluate(() => window._addCostsHelperInterval());
 
   const comparison = page.locator('.uipp-estimate-transport');
@@ -226,6 +232,80 @@ test('the Statistics menu renders empire totals and selectable planet figures', 
   assert.deepEqual(await page.locator('.uipp-stats-selection dd').allTextContents(), ['140', '0', '0']);
 });
 
+test('native Resource Settings feed production statistics and estimates only while the data agree', async t => {
+  const amounts = (metal, crystal, deuterium, energy) => Object.entries({ metal, crystal, deuterium, energy })
+    .map(([resource, text]) => `<td data-resourceidx="${resource}" class="${resource === 'energy' && text === '376' ?
+      'overmark' : ''}"><span>${text}</span></td>`).join('');
+  const page = await localPage(t, `<!doctype html><html lang="it"><meta name="ogame-player-id" content="123">
+    <ul id="menuTable"></ul>
+    <div id="planetList"><a class="planetlink active"><span class="planet-koords">[1:2:3]</span></a></div>
+    <div id="contentWrapper"><div id="pageContent"><div id="middle">
+      <table class="list listOfResourceSettingsPerPlanet">
+        <tr><td id="factor" colspan="7">Fattore di produzione: 72,5%</td></tr>
+        <tr class="1"><td class="label">Miniera di Metallo (Livello 12)</td><td></td>
+          ${amounts('7.200', '0', '0', '376')}<td><select><option value="100">100%</option></select></td></tr>
+        <tr class="1004"><td class="label">Collezionista</td><td></td>
+          ${amounts('1.800', '90', '0', '100')}<td></td></tr>
+        <tr class="summary summaryHourly"><td class="label" colspan="2">Totale per ora</td>
+          <td data-resourceidx="metal"><span data-tooltip-title="2.009.600,125">2M</span></td>
+          <td data-resourceidx="crystal"><span data-tooltip-title="4.000,75">4.000</span></td>
+          <td data-resourceidx="deuterium"><span>−50</span></td>
+          <td data-resourceidx="energy"><span>−180/1.200</span></td><td></td></tr>
+      </table>
+    </div></div></div>`, 'https://s282-it.ogame.gameforge.com/game/index.php?page=ingame&component=resourcesettings');
+  await load(page, ['src/utils/i18n.js', 'src/utils/persistent-config.js', 'src/utils/on-menu-click.js',
+    'src/utils/get-resources-worth.js', 'src/utils/get-current-planet-coordinates.js',
+    'src/utils/resource-settings.js', 'src/utils/get-current-planet-resources.js',
+    'src/utils/formulas.js', 'src/utils/upgrade-planner.js', 'src/utils/rentability-time.js',
+    'src/utils/formatter-time.js', 'src/utils/stats-model.js', 'src/tab-stats.js']);
+  const result = await page.evaluate(() => {
+    const planet = { name: 'Terra', coords: [1, 2, 3] };
+    window.config = {
+      language: 'it', features: { stats: true }, universe: { speed: 1 },
+      tradeRate: [3, 2, 1], inprog: {}, players: {}, my: { planets: { '[1:2:3]': planet } }
+    };
+    window.resourcesBar = { resources: {
+      metal: { amount: 120, storage: 50000 },
+      crystal: { amount: 80, storage: 50000, production: 4000.75 / 3600 },
+      deuterium: { amount: 40, storage: 50000 },
+      energy: { amount: -180 }
+    } };
+    window._num = String;
+    window.uipp_images = { resources: { metal: '', crystal: '', deuterium: '' } };
+    const captured = window.uipp_resourceSettings.capture();
+    if (!captured) throw new Error('Resource Settings fixture was not captured');
+    const rates = window._getCurrentPlanetResources();
+    const getMetal = colony => window.uipp_upgradePlanner.candidates(colony).find(plan => plan.id === 1);
+    const mine = getMetal(planet);
+    const changed = getMetal({ ...planet, resources: { ...rates, energy: 15 } });
+    const expired = window.uipp_resourceSettings.forEstimate(planet, rates, planet.productionSettings.seenAt + 86400001);
+    window._addTabStats();
+    return { captured, rates, mine, changed, expired,
+      saved: window._getConfig().my.planets['[1:2:3]'].productionSettings };
+  });
+  assert.equal(result.captured, true);
+  assert.equal(result.rates.metal.prod, 2009600.125 / 3600);
+  assert.equal(result.rates.deuterium.prod, -50 / 3600);
+  assert.equal(result.rates.metal.level, 12);
+  assert.deepEqual(result.saved.energy, { balance: -180, generated: 1200 });
+  assert.equal(result.saved.factor, 72.5);
+  assert.equal(result.mine.energyBalance, -180);
+  assert.equal(result.mine.energy, 73);
+  assert.ok(Math.abs(result.mine.gain - 2 * (1.1 * 13 / 12 - 1)) < 0.00001);
+  assert.equal(result.changed.measuredMine, false);
+  assert.equal(result.expired, null);
+
+  await page.locator('#menuTable .stats a').click();
+  await page.locator('#uipp-stats-planets-tab').click();
+  await page.getByText('Dettaglio produzione ed energia', { exact: true }).click();
+  const details = page.locator('.uipp-production-details');
+  await details.locator('summary').filter({ hasText: 'Terra [1:2:3]' }).click();
+  assert.deepEqual((await details.locator('dd').allTextContents()).map(text => text.replace(/\s/g, '')),
+    ['72,5%', '1200', '1380', '-180']);
+  const mine = details.getByRole('row', { name: /Miniera di Metallo/ });
+  assert.equal(await mine.getByRole('cell', { name: '-376' }).count(), 1);
+});
+
 test('Statistics history labels both charts and shares the same legend colors on narrow screens', async t => {
   const page = await localPage(t, `<!doctype html><meta name="ogame-player-id" content="123">
     <ul id="menuTable"></ul>
@@ -246,7 +326,7 @@ test('Statistics history labels both charts and shares the same legend colors on
     window.uipp_scoreHumanReadable = String;
   });
   await load(page, ['src/utils/i18n.js', 'src/utils/on-menu-click.js', 'src/utils/get-resources-worth.js',
-    'src/utils/history-utils.js', 'src/utils/stats-model.js', 'src/utils/score-charts.js', 'src/tab-stats.js', 'style.js']);
+    'src/utils/history-utils.js', 'src/utils/stats-model.js', 'src/utils/score-charts.js', 'src/tab-stats.js', 'style.css']);
   await page.evaluate(() => window._addTabStats());
   await page.locator('#menuTable .stats a').click();
   await page.getByRole('tab', { name: 'Storico' }).click();

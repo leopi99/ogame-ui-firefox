@@ -1,4 +1,4 @@
-var fn = function () {
+(() => {
   'use strict';
   window._addTabStats = function _addTabStats () {
     var $statsEntry = $('<li class="stats enhanced"><span class="menu_icon"><div class="menuImage empire"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement" data-uipp-menu-label="MENU_STATS">' + window._translate('MENU_STATS') + '</span></a></li>');
@@ -44,6 +44,7 @@ var fn = function () {
       var rentabilityTimes = [];
       const { stats: globalStats, fullIn, rows } = statsModel.summarizePlanets(myPlanets, window.config.my.planets, Date.now());
       rows.forEach(function ({ planet, current, moon }) {
+        const productionSettings = window.uipp_resourceSettings?.forEstimate(planet);
         // add rentability times to array
         ['metal', 'crystal', 'deuterium'].forEach(function (resource) {
           rentabilityTimes.push({
@@ -104,7 +105,8 @@ var fn = function () {
               20: '#a9a7b0',
               30: '#da9f1c'
             };
-            [10, 20, 30].forEach(function (bonus) {
+            const estimatedBonuses = productionSettings ? [] : [10, 20, 30];
+            estimatedBonuses.forEach(function (bonus) {
               if (_hasBonus(bonus / 100)) {
                 tooltip += [
                   '<br><br>',
@@ -229,7 +231,7 @@ var fn = function () {
         } else {
           views.planets.append($('<p class="uipp-stats-help">').text(window._translate('PLAN_NO_DATA')));
         }
-        views.planets.append(storageDetails(fullIn, globalStats));
+        views.planets.append(productionDetails(myPlanets), storageDetails(fullIn, globalStats));
 
         var $download = $('<button type="button" class="btn_blue uipp-download-stats">')
           .text(window._translate('STATS_DOWNLOAD'))
@@ -660,6 +662,59 @@ var fn = function () {
       return $selection;
     }
 
+    function productionDetails (planets) {
+      const translate = window._translate;
+      const locale = window._getUippLanguage();
+      const number = new Intl.NumberFormat(locale);
+      const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
+      const date = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+      const quantities = ['metal', 'crystal', 'deuterium', 'energy'];
+      const columns = ['STATS_PRODUCTION_SOURCE', 'UNIT_METAL', 'UNIT_CRYSTAL', 'UNIT_DEUTERIUM', 'UNIT_ENERGY'];
+      const $panel = $('<details class="uipp-stats-details uipp-production-details">')
+        .append($('<summary>').text(translate('STATS_PRODUCTION_DETAILS')),
+          $('<p class="uipp-stats-help">').text(translate('STATS_PRODUCTION_READ')));
+      for (const planet of planets) {
+        const detail = planet.productionSettings;
+        if (!Array.isArray(detail?.rows) || !Number.isFinite(detail.seenAt) ||
+            !Number.isFinite(detail.energy?.balance)) continue;
+        const energy = detail.energy;
+        const $planet = $('<details class="uipp-stats-details">').append($('<summary>')
+          .text(planet.name + ' [' + planet.coords.join(':') + ']'));
+        const $metrics = $('<dl class="uipp-stats-summary">');
+        const values = [
+          ['STATS_PRODUCTION_FACTOR', Number.isFinite(detail.factor) ? percent.format(detail.factor / 100) : '—'],
+          ['STATS_ENERGY_GENERATED', Number.isFinite(energy.generated) ? number.format(energy.generated) : '—'],
+          ['STATS_ENERGY_USED', Number.isFinite(energy.generated) ? number.format(energy.generated - energy.balance) : '—'],
+          ['STATS_ENERGY_BALANCE', number.format(energy.balance)]
+        ];
+        for (const [label, value] of values) {
+          $metrics.append($('<div>').append($('<dt>').text(translate(label)), $('<dd>').text(value)));
+        }
+        $planet.append($('<p class="uipp-stats-help">').text(translate('STATS_PRODUCTION_SEEN', {
+          date: date.format(detail.seenAt), noBold: true
+        })), $metrics);
+
+        const $head = $('<tr>');
+        for (const column of columns) $head.append($('<th scope="col">').text(translate(column)));
+        const $body = $('<tbody>');
+        function appendRow (label, values) {
+          const $row = $('<tr>').append($('<th scope="row">').text(label));
+          for (const value of values) $row.append($('<td>').text(Number.isFinite(value) ? number.format(value) : '—'));
+          $body.append($row);
+        }
+        appendRow(translate('STATS_PRODUCTION_HOUR'), [...quantities.slice(0, -1).map(key => detail.hourly?.[key]), energy.balance]);
+        for (const entry of detail.rows) {
+          const values = quantities.map(key => entry?.values?.[key]);
+          if (values.some(value => Number.isFinite(value) && value !== 0)) appendRow(entry.label, values);
+        }
+        $planet.append($('<div class="uipp-stats-scroll" tabindex="0" role="region">')
+          .attr('aria-label', translate('STATS_PRODUCTION_DETAILS') + ' · ' + planet.name)
+          .append($('<table class="uipp-table">').append($('<thead>').append($head), $body)));
+        $panel.append($planet);
+      }
+      return $panel;
+    }
+
     function storageDetails (fullIn, stats) {
       const $details = $('<details class="uipp-stats-details">')
         .append($('<summary>').text(window._translate('STATS_STORAGE')));
@@ -725,9 +780,4 @@ var fn = function () {
       return lowestMineLevels;
     }
   };
-};
-
-var script = document.createElement('script');
-script.textContent = '(' + fn + ')()';
-(document.head || document.documentElement).appendChild(script);
-script.parentNode.removeChild(script);
+})();
