@@ -67,6 +67,7 @@
                 "src/spy-message-parser.js",
                 "src/utils/formulas.js",
                 "src/utils/upgrade-planner.js",
+                "src/utils/transport-planner.js",
                 "src/utils/lifeform-population.js",
                 "src/utils/on-menu-click.js",
                 "src/utils/dom-events.js",

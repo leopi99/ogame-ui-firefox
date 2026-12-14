@@ -540,7 +540,7 @@ var fn = function () {
   }
 
   window.uipp_upgradePlanner = {
-    resources, day, number, duration, snapshot, trackAmount, availability, queueTimings, queueSlot, startEstimate,
+    resources, day, number, duration, snapshot, trackAmount, project, availability, queueTimings, queueSlot, startEstimate,
     simulate, timeline, readLevels, observe, candidates, productionGain, goalIds, maxGoalLevel, knownLevel,
     goalPath, defenseOptions, blocked, energyShortfall, compareProduction
   };

@@ -117,6 +117,74 @@ test('nearby idle filters accept confirmed zero scores and exclude missing score
   assert.deepEqual(await rows.evaluateAll(items => items.map(row => row.hidden)), [false, true, true, true]);
 });
 
+test('the sidebar compares production with a colony transport and respects the saved reserve', async t => {
+  const page = await localPage(t, `<!doctype html>
+    <meta name="ogame-planet-id" content="2"><meta name="ogame-planet-type" content="planet">
+    <style>#menuTable {position:fixed;left:300px;top:80px;width:150px} .content {height:140px}</style>
+    <nav id="menuTable">Menu</nav>
+    <div id="planetList">
+      <a class="planetlink active"><span class="planet-koords">[1:2:3]</span></a>
+      <a class="planetlink"><span class="planet-koords">[1:2:4]</span></a>
+    </div>
+    <div class="technology" data-status="on" data-technology="1"></div>
+    <div id="technologydetails_wrapper"><div id="technologydetails_content">
+      <div id="technologydetails" data-technology-id="1"><div class="content">
+        <div class="costs"><span class="resource metal" data-value="2000000"></span></div>
+      </div></div>
+    </div></div>`);
+  const start = new Date('2026-01-02T10:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 60000));
+  await page.evaluate(() => {
+    const stock = (now, prod = 0) => ({ now, prod, max: 5000000 });
+    const colony = (name, position, amount) => ({ name, coords: [1, 2, position], resources: {
+      lastUpdate: Date.now(), metal: stock(amount), crystal: stock(0), deuterium: stock(10000)
+    } });
+    window.config = {
+      language: 'it',
+      universe: { speedFleet: 2 },
+      combustionDrive: 6,
+      my: { planets: {
+        '[1:2:4]': colony('Colonia', 4, 2200000),
+        '[1:2:5]': colony('Ex colonia', 5, 4000000)
+      } },
+      tradeRate: [3, 2, 1],
+      features: { nextbuilds: false, missingresources: true, minetext: false },
+      transportReserve: { metal: 400000, crystal: 0, deuterium: 1500 }
+    };
+    window._num = String;
+    window._saveConfig = () => { window.reserveSaved = { ...window.config.transportReserve }; };
+    window.resourcesBar = { resources: {
+      metal: { amount: 0, storage: 5000000, production: 100 },
+      crystal: { amount: 0, storage: 5000000, production: 0 },
+      deuterium: { amount: 0, storage: 5000000, production: 0 }
+    } };
+    document.documentElement.dataset.uippQueueTimings = JSON.stringify({
+      'building:2': { endAt: Date.now() + 2400000, seenAt: Date.now() }
+    });
+  });
+  await load(page, ['src/utils/i18n.js', 'src/utils/formatter-time.js', 'src/utils/get-current-planet-coordinates.js',
+    'src/utils/get-current-planet-resources.js', 'src/utils/formulas.js', 'src/utils/upgrade-planner.js',
+    'src/utils/transport-planner.js', 'src/upgrade-planner-view.js', 'src/utils/dom-events.js', 'src/costs-helper.js', 'style.js']);
+  await page.evaluate(() => window._addCostsHelperInterval());
+
+  const comparison = page.locator('.uipp-estimate-transport');
+  await comparison.getByText('Aspettare o trasportare', { exact: true }).click();
+  assert.equal(await comparison.evaluate(node => node.open), true);
+  await comparison.dispatchEvent('toggle');
+  assert.match(await comparison.innerText(), /Solo produzione locale\s+Tra 5h 33m 20s/);
+  assert.match(await comparison.innerText(), /Trasporto da\s+Colonia \[1:2:4\]/);
+  assert.match(await comparison.innerText(), /Avvio con il trasporto\s+Tra 40m 0s/);
+  assert.match(await comparison.innerText(), /Andata e ritorno\s+53m 34s/);
+  assert.match(await comparison.innerText(), /1\.760\.000 Metallo/);
+  assert.match(await comparison.innerText(), /71 cargo grandi/);
+  const reserve = comparison.getByRole('spinbutton', { name: 'Deuterio' });
+  await reserve.fill('10000');
+  await reserve.press('Tab');
+  assert.match(await comparison.innerText(), /Nessun trasporto utile stimato con queste scorte e riserve/);
+  assert.equal(await page.evaluate(() => window.reserveSaved.deuterium), 10000);
+});
+
 test('the Statistics menu renders empire totals and selectable planet figures', async t => {
   const page = await localPage(t, `<!doctype html><meta name="ogame-player-id" content="123">
     <ul id="menuTable"></ul>

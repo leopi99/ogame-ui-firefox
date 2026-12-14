@@ -6,7 +6,10 @@ var fn = function () {
       return;
     }
 
-    window.config.combustionDrive = Number($('[data-technology=115] .level').data('value'));
+    var combustionDrive = Number($('[data-technology=115] .level').data('value'));
+    if (Number.isSafeInteger(combustionDrive) && combustionDrive >= 0) {
+      window.config.combustionDrive = combustionDrive;
+    }
     window.config.plasmaTech = Number($('[data-technology=122] .level').data('value'));
     window.config.astroTech = Number($('[data-technology=124] .level').data('value'));
     window.config.computerTech = Number($('[data-technology=108] .level').data('value'));

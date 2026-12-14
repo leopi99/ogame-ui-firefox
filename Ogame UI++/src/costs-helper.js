@@ -83,7 +83,13 @@ var fn = function () {
       if (!menu) return;
       var wrapper = content.closest('#technologydetails_wrapper') || content.closest('#technologydetails_content');
       var duration = planner.duration($detail.find('.build_duration time').attr('datetime'));
-      var { panel, update } = window.uipp_upgradePlannerView.createSidebar();
+      var transport = window.uipp_transportPlanner;
+      var target = {
+        coords: window._getCurrentPlanetCoordinates(),
+        isMoon: Boolean(document.querySelector('meta[name=ogame-planet-type][content=moon]'))
+      };
+      var colonies = transport?.sources(window.config.my?.planets || {}, target) || [];
+      var { panel, update } = window.uipp_upgradePlannerView.createSidebar(colonies.length > 0, refreshTiming);
       var timingTimer;
 
       function placePanel () {
@@ -155,7 +161,8 @@ var fn = function () {
         var balances = planner.snapshot(resources, now, true, trackedResources);
         var lifeforms = requiredPopulation && population.estimate(requiredPopulation, technologyId, now, trackedPopulation);
         var wait = lifeforms?.seconds ?? 0;
-        var estimate = planner.startEstimate(balances, costs, Math.max(slot.seconds, Number.isFinite(wait) ? wait : 0));
+        var earliest = Math.max(slot.seconds, Number.isFinite(wait) ? wait : 0);
+        var estimate = planner.startEstimate(balances, costs, earliest);
         var tile = document.querySelector('.technology[data-technology="' + technologyId + '"]');
         var unavailable = tile?.dataset.status === 'off' || tile?.classList.contains('off');
         var populationBlocksStart = !Number.isFinite(wait) ||
@@ -164,7 +171,10 @@ var fn = function () {
         update({
           estimate, slot, now, unavailable, conditional, duration, lifeforms,
           showSlot: technologyId > 0 && (!unavailable || Boolean(lifeforms)),
-          canStart: technologyId > 0 && !populationBlocksStart && (!unavailable || conditional)
+          canStart: technologyId > 0 && !populationBlocksStart && (!unavailable || conditional),
+          compareTransport: reserve => transport.compare({
+            sources: colonies, target, balances, costs, earliest, localStart: estimate.seconds, now, reserve
+          })
         });
       }
       updateTiming();

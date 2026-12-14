@@ -190,13 +190,94 @@ var fn = function () {
     return section;
   }
 
-  function createSidebar () {
+  function transportComparison (onChange) {
+    const section = element('details', undefined, { class: 'uipp-estimate-transport' });
+    section.append(element('summary', t('TRANSPORT_COMPARE')));
+    const reserves = element('fieldset', undefined, { class: 'uipp-transport-reserves' });
+    reserves.append(element('legend', t('TRANSPORT_RESERVE')));
+    const inputs = new Map(planner.resources.map(resource => {
+      const input = element('input', undefined, { type: 'number', min: 0, max: Number.MAX_SAFE_INTEGER, step: 1 });
+      const saved = window.config.transportReserve?.[resource];
+      input.value = Number.isSafeInteger(saved) && saved >= 0 ? saved : 0;
+      const label = element('label', resourceName(resource));
+      label.append(input);
+      reserves.append(label);
+      return [resource, input];
+    }));
+    const output = element('div');
+    section.append(reserves, output);
+
+    function reserveValues () {
+      return Object.fromEntries([...inputs].map(([resource, input]) => [resource, input.valueAsNumber || 0]));
+    }
+
+    function valid () {
+      return [...inputs.values()].every(input => input.validity.valid);
+    }
+
+    reserves.addEventListener('input', onChange);
+    reserves.addEventListener('change', () => {
+      if (!valid()) return;
+      window.config.transportReserve = reserveValues();
+      window._saveConfig();
+    });
+    section.addEventListener('toggle', onChange);
+
+    function update ({ now, canStart, estimate, slot, lifeforms, compareTransport }) {
+      if (!section.open) return;
+      const result = element('div');
+      if (!canStart) {
+        result.append(element('p', t('SIDEBAR_CHECK_REQUIREMENTS')));
+      } else if (estimate.ready.seconds === 0) {
+        result.append(element('p', t('TRANSPORT_AVAILABLE')));
+      } else {
+        const rows = element('dl');
+        const local = Number.isFinite(estimate.seconds);
+        rows.append(sidebarMetric(t('TRANSPORT_LOCAL'), local ? t('SIDEBAR_IN', { time: countdown(estimate.seconds) }) :
+          t('SIDEBAR_NO_ESTIMATE'), local ? date(estimate.seconds, now) : null));
+        result.append(rows);
+        if (!valid()) result.append(element('p', t('TRANSPORT_INVALID')));
+        else if (local && estimate.seconds === Math.max(slot.seconds, lifeforms?.seconds ?? 0)) {
+          result.append(element('p', t('TRANSPORT_WAIT')));
+        } else {
+          const route = compareTransport(reserveValues());
+          if (route.option) renderTransport(rows, route.option, estimate.seconds, now);
+          else result.append(element('p', t('TRANSPORT_' + route.status)));
+        }
+      }
+      if (!result.isEqualNode(output.firstChild)) output.replaceChildren(result);
+    }
+    return { section, update };
+  }
+
+  function renderTransport (rows, { source, seenAt, start, outbound, load, cargo, fuel }, local, now) {
+    const coordinates = '[' + source.coords.join(':') + ']';
+    const from = [source.name, coordinates].filter(Boolean).join(' ');
+    const delta = Math.round(local - start);
+    const difference = Number.isFinite(delta) ? t(delta === 0 ? 'TRANSPORT_EQUAL' : delta > 0 ?
+      'TRANSPORT_GAIN' : 'TRANSPORT_LOSS', { time: countdown(Math.abs(delta)) }) : null;
+    rows.append(
+      sidebarMetric(t('TRANSPORT_FROM'), from, t('TRANSPORT_SEEN', { date: date((seenAt - now) / 1000, now) })),
+      sidebarMetric(t('TRANSPORT_START'), t('SIDEBAR_IN', { time: countdown(start) }), difference, delta > 0 ? 'ready' : null),
+      sidebarMetric(t('TRANSPORT_ARRIVAL'), countdown(outbound)),
+      sidebarMetric(t('TRANSPORT_RETURN'), countdown(outbound * 2)),
+      sidebarMetric(t('TRANSPORT_LOAD'), planner.resources.filter(resource => load[resource] > 0)
+        .map(resource => quantity(load[resource]) + ' ' + resourceName(resource)).join(' · ')),
+      sidebarMetric(t('TRANSPORT_FLEET'), t('TRANSPORT_CARGO', { count: quantity(cargo) }),
+        t('TRANSPORT_FUEL', { fuel: quantity(fuel) }))
+    );
+    rows.after(element('p', t('TRANSPORT_NOTE')));
+  }
+
+  function createSidebar (showTransport, onTransportChange) {
     const panel = element('section', undefined, { class: 'uipp-upgrade-estimates' });
     panel.hidden = true;
     panel.append(element('h3', t('TIMING')));
     const timing = element('div');
     const population = element('div');
     panel.append(timing, population);
+    const transport = showTransport ? transportComparison(onTransportChange) : null;
+    if (transport) panel.append(transport.section);
 
     function update (data) {
       const times = sidebarTiming(data);
@@ -205,6 +286,7 @@ var fn = function () {
         const lifeforms = sidebarPopulation(data.lifeforms);
         if (!lifeforms.isEqualNode(population.firstChild)) population.replaceChildren(lifeforms);
       }
+      transport?.update(data);
     }
     return { panel, update };
   }

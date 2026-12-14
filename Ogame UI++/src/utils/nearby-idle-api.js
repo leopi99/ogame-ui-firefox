@@ -30,11 +30,14 @@ var fn = function () {
     economy: ['/api/highscore.xml?category=1&type=1', 'highscore', hour, readScores],
     military: ['/api/highscore.xml?category=1&type=3', 'highscore', hour, readScores],
     server: ['/api/serverData.xml', 'serverData', day, root => {
-      const value = tag => integer(root.getElementsByTagName(tag)[0]?.textContent?.trim());
+      const text = tag => root.getElementsByTagName(tag)[0]?.textContent?.trim();
+      const value = tag => integer(text(tag));
+      const fuel = Number(text('globalDeuteriumSaveFactor'));
       return {
         galaxies: value('galaxies'), systems: value('systems'),
         speedFleet: value('speedFleetPeaceful') || value('speedFleet'),
-        donutGalaxy: value('donutGalaxy'), donutSystem: value('donutSystem')
+        donutGalaxy: value('donutGalaxy'), donutSystem: value('donutSystem'),
+        globalDeuteriumSaveFactor: Number.isFinite(fuel) && fuel > 0 ? fuel : undefined
       };
     }]
   };
