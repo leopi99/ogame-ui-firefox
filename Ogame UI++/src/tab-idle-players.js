@@ -2,7 +2,7 @@ var fn = function () {
   'use strict';
 
   window._addTabIdlePlayers = function _addTabIdlePlayers () {
-    var $entry = $('<li class="idles enhanced"><span class="menu_icon"><div class="menuImage galaxy"></div></span><a class="menubutton" href="#" accesskey="" target="_self" ><span class="textlabel enhancement">' + window._translate('MENU_NEIGHBOURS_INACTIVE') + '</span></a></li>');
+    var $entry = $('<li class="idles enhanced"><span class="menu_icon"><div class="menuImage galaxy"></div></span><a class="menubutton" href="#" accesskey="" target="_self" ><span class="textlabel enhancement" data-uipp-menu-label="MENU_NEIGHBOURS_INACTIVE">' + window._translate('MENU_NEIGHBOURS_INACTIVE') + '</span></a></li>');
 
     $('#menuTable').append($entry);
 
@@ -198,8 +198,9 @@ var fn = function () {
           row.hidden = filters.some(([attribute]) => {
             const range = selected[attribute];
             if (!range) return false;
-            const value = Number(row.getAttribute('data-filter-' + attribute));
-            return value < (range[0] ?? -Infinity) || value > (range[1] ?? Infinity);
+            const raw = row.getAttribute('data-filter-' + attribute);
+            const value = raw?.trim() ? Number(raw) : NaN;
+            return !Number.isFinite(value) || value < (range[0] ?? -Infinity) || value > (range[1] ?? Infinity);
           });
         }
       }

@@ -15,8 +15,11 @@ var fn = function () {
     $menuEntry.click(function () {
       var $wrapper = window._onMenuClick('settings');
       if (!$wrapper) return;
+      renderSettings($wrapper);
+      window._insertHtml($wrapper);
+    });
 
-
+    function renderSettings ($wrapper) {
       // trade rate window.config
       $wrapper.append($([
         '<div style="padding: 10px 0" class="clearfix">',
@@ -55,6 +58,12 @@ var fn = function () {
         var lang = $('#uipp-language')[0].value || null;
         window.config.language = lang;
         window._saveConfig();
+        document.querySelectorAll('#menuTable [data-uipp-menu-label]').forEach(label => {
+          label.textContent = window._translate(label.dataset.uippMenuLabel);
+        });
+        $wrapper.empty();
+        renderSettings($wrapper);
+        $wrapper.find('#uipp-language').trigger('focus');
       };
 
       // features config
@@ -117,8 +126,12 @@ var fn = function () {
       });
 
       // add 'Reset' button
-      var $resetButton = $('<div style="text-align: center; margin-top: 15px"><a href="#" class="btn_blue" style="width:100px" disabled="true">' + window._translate('RESET') + '</a></div>');
-      $resetButton.click(function (event) {
+      var $resetButton = $('<div style="text-align: center; margin-top: 15px"><a href="#" class="btn_blue" data-uipp-production-reset style="width:100px" disabled="true">' + window._translate('RESET') + '</a></div>');
+      var $resetStatus = $('<p class="uipp-production-note" role="status" data-uipp-reset-status>').attr({
+        'data-success': window._translate('RESET_PRODUCTION_SUCCESS'),
+        'data-failure': window._translate('RESET_PRODUCTION_ERROR')
+      });
+      $resetButton.find('a').click(function (event) {
         event.preventDefault();
         var choices = $resetWrapper.find('.resetChoice:checked');
         if (!choices.length) return;
@@ -140,10 +153,9 @@ var fn = function () {
       });
 
       $resetWrapper.append($resetButton);
+      $resetWrapper.append($resetStatus);
       $wrapper.append($resetWrapper);
-
-      window._insertHtml($wrapper);
-    });
+    }
   };
 };
 

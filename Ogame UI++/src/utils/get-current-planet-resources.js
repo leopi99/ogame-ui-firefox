@@ -74,6 +74,10 @@ var fn = function () {
       const data = dataResources[resource];
       resources[resource].now = data.amount;
       resources[resource].max = data.storage;
+      if (Number.isFinite(data.production)) {
+        resources[resource].prod = data.production;
+        continue;
+      }
       const tooltip = document.createElement('template');
       tooltip.setHTML(data.tooltip?.split('|', 2).pop() || '');
       const label = tooltip.content.querySelectorAll('tr')[2]?.querySelector('td span')?.textContent || '';

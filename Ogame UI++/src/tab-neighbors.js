@@ -2,7 +2,7 @@ var fn = function () {
   'use strict';
 
   window._addTabNeighbors = function _addTabNeighbors () {
-    var $neighboursEntry = $('<li class="neighbours enhanced"><span class="menu_icon"><div class="menuImage defense"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement">' + window._translate('MENU_NEIGHBOURS_ACTIVE') + '</span></a></li>');
+    var $neighboursEntry = $('<li class="neighbours enhanced"><span class="menu_icon"><div class="menuImage defense"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement" data-uipp-menu-label="MENU_NEIGHBOURS_ACTIVE">' + window._translate('MENU_NEIGHBOURS_ACTIVE') + '</span></a></li>');
     $('#menuTable').append($neighboursEntry);
     $neighboursEntry.click(function () {
       var $wrapper = window._onMenuClick('neighbours');

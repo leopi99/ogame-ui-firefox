@@ -29,7 +29,7 @@ var fn = function () {
 
     if (playerScores.length < minEntries) {
       return { hasEnoughHistory: false, n: 0, abs: 0,
-        html: '<span class="tooltip" title="' + window._translate('STATS_HISTORY_PENDING') + '">?</span>' };
+        html: '<span class="tooltip" title="' + window._translate('STATS_HISTORY_UNAVAILABLE') + '">?</span>' };
     }
 
     playerScores = playerScores.slice(Math.max(playerScores.length - maxEntries, 0), playerScores.length);

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { language, fromStorage, render, dateLabel, staleAfter } = globalThis.uippProduction;
+  const { keyPrefix, language, fromStorage, render, dateLabel, staleAfter } = globalThis.uippProduction;
   const panel = document.querySelector('#production');
   const picker = document.querySelector('#universe-picker');
   const select = document.querySelector('#universe');
@@ -12,7 +12,23 @@
   document.documentElement.lang = locale;
   picker.querySelector('label').textContent = t.universe;
 
-  browser.storage.local.get(null).then(values => {
+  let update;
+  let latestLoad = 0;
+
+  async function load () {
+    const id = ++latestLoad;
+    try {
+      const values = await browser.storage.local.get(null);
+      if (id !== latestLoad) return;
+      renderSnapshot(values);
+    } catch {
+      if (id !== latestLoad) return;
+      update = null;
+      panel.textContent = t.storageError;
+    }
+  }
+
+  function renderSnapshot (values) {
     const scopes = new Map();
     for (const record of fromStorage(values)) {
       if (!record.scope || !Number.isFinite(record.seenAt)) continue;
@@ -23,18 +39,19 @@
     const choices = [...scopes].map(([scope, records]) => ({
       scope, latest: records.reduce((a, b) => a.seenAt >= b.seenAt ? a : b)
     })).sort((a, b) => b.latest.seenAt - a.latest.seenAt);
+    const saved = select.value || localStorage.getItem(preference);
+    select.replaceChildren();
     for (const { scope, latest } of choices) {
       const universe = latest.universe || scope;
       const duplicate = choices.some(choice => choice.scope !== scope && choice.latest.universe === universe);
       select.add(new Option(duplicate ? universe + ' · ' + scope : universe, scope));
     }
-    const saved = localStorage.getItem(preference);
     if (scopes.has(saved)) select.value = saved;
     picker.hidden = choices.length < 2;
     let activeCount;
     let tick;
 
-    function update () {
+    update = () => {
       const now = Date.now();
       const records = scopes.get(select.value) || [];
       const active = records.filter(record => Number.isFinite(record.endAt) && record.endAt > now);
@@ -52,19 +69,23 @@
         tick = render(panel, active, locale, latest ? t.noActive : t.waiting, { showStale: true });
       }
       tick(now);
-    }
-
-    select.addEventListener('change', () => {
+    };
+    select.onchange = () => {
       localStorage.setItem(preference, select.value);
       activeCount = undefined;
       update();
-    });
+    };
     update();
-    if (choices.length) {
-      const timer = setInterval(update, 1000);
-      window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
-    }
-  }).catch(() => {
-    panel.textContent = t.storageError;
-  });
+  }
+
+  function storageChanged (changes, area) {
+    if (area === 'local' && Object.keys(changes).some(key => key.startsWith(keyPrefix))) load();
+  }
+  browser.storage.onChanged.addListener(storageChanged);
+  const timer = setInterval(() => update?.(), 1000);
+  window.addEventListener('pagehide', () => {
+    clearInterval(timer);
+    browser.storage.onChanged.removeListener(storageChanged);
+  }, { once: true });
+  load();
 })();

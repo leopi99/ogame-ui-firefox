@@ -2,6 +2,10 @@ var fn = function () {
   'use strict';
   var translations = {
     it: {
+      RESET_HISTORY: 'Cancella lo storico dei punteggi salvato',
+      STATS_HISTORY_UNAVAILABLE: 'Storico dei punteggi insufficiente',
+      RESET_PRODUCTION_SUCCESS: 'Rilevazioni di produzione cancellate per questo account.',
+      RESET_PRODUCTION_ERROR: 'Impossibile cancellare le rilevazioni di produzione.',
       STATS_TABLE: 'Tabella',
       STATS_TAB_OVERVIEW: 'Panoramica',
       STATS_TAB_PLANETS: 'Pianeti',
@@ -94,7 +98,6 @@ var fn = function () {
       TROUBLESHOOTING: 'Risoluzione dei problemi',
       RESET: 'Ripristina',
       RESET_ALL: 'Ripristina tutti i dati e le impostazioni di OGame Colony Ledger',
-      RESET_HISTORY: 'Cancella lo storico dei punteggi, incluso il tuo. Servirà qualche giorno per raccogliere nuovi dati.',
       RESET_NOTES: 'Cancella le note sui pianeti',
       RESET_PLANETINFO: 'Ripristina i dati dei pianeti. Visita di nuovo le pagine Risorse per ricostruire le statistiche.',
       RESET_UNIVERSE: 'Ripristina i dati dell’universo (nomi dei giocatori, coordinate e punteggi attuali) raccolti dall’API ufficiale di OGame.',
@@ -133,7 +136,6 @@ var fn = function () {
       STATS_ALL: 'Statistiche di tutti i pianeti',
       STATS_DAILY: 'Produzione giornaliera',
       STATS_RATIO: 'Rapporto di produzione (rispetto a ',
-      STATS_HISTORY_PENDING: 'Torna domani per vedere altre statistiche',
       PLAN_TITLE: 'Pianificazione potenziamenti',
       PLAN_COMPARE: 'Confronta il rendimento',
       PLAN_LIFEFORM_BONUS: 'Bonus tecnologia forme di vita ipotizzato (%)',
@@ -240,6 +242,10 @@ var fn = function () {
       PLAN_ASTRO: 'Astrofisica',
     },
     fr: {
+      RESET_HISTORY: 'Effacer l’historique des scores enregistré',
+      STATS_HISTORY_UNAVAILABLE: 'Historique des scores insuffisant',
+      RESET_PRODUCTION_SUCCESS: 'Les relevés de production de ce compte ont été effacés.',
+      RESET_PRODUCTION_ERROR: 'Impossible d’effacer les relevés de production.',
       PLAN_POPULATION: 'Population',
       PLAN_SIDEBAR_START: 'Début estimé',
       PLAN_SIDEBAR_FINISH: 'Fin estimée',
@@ -318,7 +324,6 @@ var fn = function () {
       TROUBLESHOOTING: 'Vous rencontrez un bug ?',
       RESET: 'Réinitialiser',
       RESET_ALL: 'Réinitialiser toutes les données de l\'extension OGame Colony Ledger',
-      RESET_HISTORY: 'Réinitialise l\'historique des scores de tout les joueurs (vous inclu). Vous devrez attendre plusieurs jours avant d\'avoir de nouveau des données historiques',
       RESET_NOTES: 'Réinitialise les notes écrites sur les planètes de vos voisins',
       RESET_PLANETINFO: 'Réinitialise les données de vos planètes (vous devrez revisiter la page des ressources de toutes les planètes de votre empire pour avoir un onglet statistiques rempli)',
       RESET_UNIVERSE: 'Réinitialise les données de l\'univers (planètes, noms des joueurs, classement actuel). Ces données sont récupérées via l\'API officielle OGame, qui se met à jour tout les 7 jours',
@@ -355,6 +360,10 @@ var fn = function () {
       STATS_RATIO: 'Ratio de production (rapport au '
     },
     en: {
+      RESET_HISTORY: 'Clear saved score history',
+      STATS_HISTORY_UNAVAILABLE: 'Insufficient saved score history',
+      RESET_PRODUCTION_SUCCESS: 'Production records for this account were cleared.',
+      RESET_PRODUCTION_ERROR: 'Could not clear the production records.',
       STATS_TABLE: 'Table',
       STATS_TAB_OVERVIEW: 'Overview',
       STATS_TAB_PLANETS: 'Planets',
@@ -550,7 +559,6 @@ var fn = function () {
       TROUBLESHOOTING: 'Troubleshooting',
       RESET: 'Reset',
       RESET_ALL: 'Reset all OGame Colony Ledger extension data',
-      RESET_HISTORY: 'Reset the score history of all players (including you). You\'ll have to wait several days to have historic data again',
       RESET_NOTES: 'Reset all the notes you wrote on your neighbours\'s planets',
       RESET_PLANETINFO: 'Reset your planet data (you\'ll need to visit the resource page of all the planets of your empire in order to have a filled statistics tab)',
       RESET_UNIVERSE: 'Reset all universe data (player names, planet positions, current score). These data are fetched on the official OGame API, which is updated every 7 days',
@@ -588,10 +596,13 @@ var fn = function () {
       MENU_FIGHTSIM: 'Fight simulator',
       STATS_ALL: 'Statistics for all planets',
       STATS_DAILY: 'Daily production',
-      STATS_HISTORY_PENDING: 'Come back tomorrow for more stats',
       STATS_RATIO: 'Production ratio (relative to '
     },
     es: {
+      RESET_HISTORY: 'Borrar el historial de puntuaciones guardado',
+      STATS_HISTORY_UNAVAILABLE: 'Historial de puntuaciones insuficiente',
+      RESET_PRODUCTION_SUCCESS: 'Se han borrado los registros de producción de esta cuenta.',
+      RESET_PRODUCTION_ERROR: 'No se pudieron borrar los registros de producción.',
       PLAN_POPULATION: 'Población',
       PLAN_SIDEBAR_START: 'Inicio estimado',
       PLAN_SIDEBAR_FINISH: 'Fin estimado',
@@ -687,6 +698,10 @@ var fn = function () {
       STATS_RATIO: 'Relación de producción (en comparación con'
     },
     tr: {
+      RESET_HISTORY: 'Kaydedilen puan geçmişini sil',
+      STATS_HISTORY_UNAVAILABLE: 'Kayıtlı puan geçmişi yetersiz',
+      RESET_PRODUCTION_SUCCESS: 'Bu hesabın üretim kayıtları silindi.',
+      RESET_PRODUCTION_ERROR: 'Üretim kayıtları silinemedi.',
       PLAN_POPULATION: 'Nüfus',
       PLAN_SIDEBAR_START: 'Tahmini başlangıç',
       PLAN_SIDEBAR_FINISH: 'Tahmini bitiş',
@@ -782,6 +797,10 @@ var fn = function () {
       STATS_RATIO: 'Üretim Oranı (İlişki: '
     },
     de: {
+      RESET_HISTORY: 'Gespeicherten Punkteverlauf löschen',
+      STATS_HISTORY_UNAVAILABLE: 'Zu wenig gespeicherte Punktedaten',
+      RESET_PRODUCTION_SUCCESS: 'Die Produktionsdaten für dieses Konto wurden gelöscht.',
+      RESET_PRODUCTION_ERROR: 'Die Produktionsdaten konnten nicht gelöscht werden.',
       PLAN_POPULATION: 'Bevölkerung',
       PLAN_SIDEBAR_START: 'Geschätzter Beginn',
       PLAN_SIDEBAR_FINISH: 'Geschätztes Ende',
@@ -861,7 +880,6 @@ var fn = function () {
       TROUBLESHOOTING: 'Fehlerbehebung',
       RESET: 'Zurücksetzen',
       RESET_ALL: 'Alle Einstellungen von UI++ zurücksetzen',
-      RESET_HISTORY: 'Punkteverlauf aller Spieler zurücksetzen. Du musst danach einige Tage warten bis dieser wieder angezeigt wird.',
       RESET_NOTES: 'Alle Notizen von benachbarten Planeten zurücksetzen, die von dir gemacht wurden.',
       RESET_PLANETINFO: 'Setze deine Planetendaten zurück (Du musst die Versorgungseinstellungen all deiner Planeten deines Imperiums besuchen, um eine korrekte Statistik zu erhalten)',
       RESET_UNIVERSE: 'Alle Universumsdaten (Spielernamen, Planetenpositionen, aktuelle Punktzahl) zurücksetzen. Diese Daten werden aus der offiziellen OGame-API abgerufen, die alle 7 Tage aktualisiert wird.',
@@ -897,6 +915,10 @@ var fn = function () {
       STATS_RATIO: 'Produktionsverhältnis (relativ zu '
     },
     pl: {
+      RESET_HISTORY: 'Usuń zapisaną historię punktów',
+      STATS_HISTORY_UNAVAILABLE: 'Za mało danych o historii punktów',
+      RESET_PRODUCTION_SUCCESS: 'Wyczyszczono dane produkcji tego konta.',
+      RESET_PRODUCTION_ERROR: 'Nie udało się wyczyścić danych produkcji.',
       PLAN_POPULATION: 'Populacja',
       PLAN_SIDEBAR_START: 'Szacowany początek',
       PLAN_SIDEBAR_FINISH: 'Szacowany koniec',
@@ -975,7 +997,6 @@ var fn = function () {
       TROUBLESHOOTING: 'Rozwiązywanie problemów',
       RESET: 'Resetuj',
       RESET_ALL: 'Resetuje ustawienia oraz dane w OGame Colony Ledger',
-      RESET_HISTORY: 'Resetuje historię wszystkich graczy (twoją również). Będziesz musiał poczekać kilka dni aby zebrać nowe dane',
       RESET_NOTES: 'Resetuje wszystkie notatki przypisane planetom',
       RESET_PLANETINFO: 'Resetuje dane Twoich planet (będziesz musiał ponownie odwiedzić zakładkę "Surowce" na każdej ze swoich planet aby ponownie odczytać statystyki)',
       RESET_UNIVERSE: 'Resetuje dane universum (imiona graczy, pozycje planet, aktualne punkty). Te dane są pobierane przez oficjalne API OGame, które są uaktualniane co 7 dni',

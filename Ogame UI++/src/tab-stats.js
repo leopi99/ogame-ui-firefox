@@ -1,7 +1,7 @@
 var fn = function () {
   'use strict';
   window._addTabStats = function _addTabStats () {
-    var $statsEntry = $('<li class="stats enhanced"><span class="menu_icon"><div class="menuImage empire"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement">' + window._translate('MENU_STATS') + '</span></a></li>');
+    var $statsEntry = $('<li class="stats enhanced"><span class="menu_icon"><div class="menuImage empire"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement" data-uipp-menu-label="MENU_STATS">' + window._translate('MENU_STATS') + '</span></a></li>');
     $('#menuTable').append($statsEntry);
     $statsEntry.click(function () {
       var $wrapper = window._onMenuClick('stats');

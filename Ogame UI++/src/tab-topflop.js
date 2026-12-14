@@ -2,7 +2,7 @@ var fn = function () {
   'use strict';
 
   window._addTabTopflop = function _addTabTopflop () {
-    var $menuEntry = $('<li class="topflop enhanced"><span class="menu_icon"><div class="menuImage overview"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement"></span></a></li>');
+    var $menuEntry = $('<li class="topflop enhanced"><span class="menu_icon"><div class="menuImage overview"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement" data-uipp-menu-label="MENU_TOP_FLOP"></span></a></li>');
     $menuEntry.find('.textlabel').text(window._translate('MENU_TOP_FLOP'));
 
     if (window._getPlayerScoreTrend($('[name=ogame-player-id]').attr('content'), 'g', 2).hasEnoughHistory) {

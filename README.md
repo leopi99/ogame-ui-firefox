@@ -23,7 +23,7 @@ Source repository for this fork: [leopi99/ogame-ui-firefox](https://github.com/l
 
 The extension runs on HTTPS OGame pages. The statistics, planner and PNG export run locally. Nearby Idles refreshes public XML snapshots on demand from the same OGame server using GET with credentials and the referrer omitted. The request paths contain fixed public API parameters. The extension sends no account data, notes, telemetry or images.
 
-The code runs as shipped, with no minified dependencies. Charts are built with local SVG elements. The extension reads the production rate from OGame's tooltip using Firefox's HTML Sanitizer API and a detached template.
+The code runs as shipped, with no minified dependencies. Charts are built with local SVG elements. The extension reads the production rate from OGame's resource bar. When that rate is missing, it reads OGame's tooltip using Firefox's HTML Sanitizer API and a detached template.
 
 The original Firefox extension's code was released under [MPL 2.0](https://addons.mozilla.org/en-US/firefox/addon/ogame-ui-extension/versions/). The license text is included in `Ogame UI++/LICENSE`.
 

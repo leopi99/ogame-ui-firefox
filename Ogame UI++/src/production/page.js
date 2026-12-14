@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { keyPrefix, language, fromStorage, render } = globalThis.uippProduction;
+  const { keyPrefix, staleAfter, language, fromStorage, render } = globalThis.uippProduction;
   const panelSelector = '[data-uipp-production]';
   const boxes = {
     building: ['productionboxbuildingcomponent', 'buildingCountdown'],
@@ -11,15 +11,17 @@
   };
   const sources = [...Object.values(boxes).flat().map(id => '#' + id),
     '.productionDetails', '.technology[data-technology]'].join(', ');
+  const legacyTimers = Object.values(boxes).map(([, id]) => '#' + id).join(', ');
   const technologySelector = '.technology[data-status="active"][data-technology]';
-  const signatures = new Map();
+  const observations = new Map();
+  const textTimers = new WeakMap();
   let watching = false;
   let frame = null;
   let clock = null;
+  let queueExpiry;
   let latestRead = 0;
-  let refreshSeenAt = false;
   let queueTimingsPending = true;
-  let pendingWrite = Promise.resolve();
+  let renderedPanel;
 
   const focused = () => document.visibilityState === 'visible' && document.hasFocus();
   const meta = name => document.querySelector('meta[name="' + name + '"]')?.content;
@@ -37,10 +39,20 @@
     }
 
     // Older pages may expose only the clock text.
-    const parts = /^(?:(\d+):)?([0-5]?\d):([0-5]\d)$/.exec(clean(timer?.textContent));
-    if (!parts) return null;
+    const text = clean(timer?.textContent);
+    const parts = /^(?:(\d+):)?([0-5]?\d):([0-5]\d)$/.exec(text);
+    if (!parts) {
+      if (timer) textTimers.delete(timer);
+      return null;
+    }
     const seconds = Number(parts[1] || 0) * 3600 + Number(parts[2]) * 60 + Number(parts[3]);
-    return Number.isFinite(seconds) ? Math.floor(now / 1000) * 1000 + seconds * 1000 : null;
+    if (!Number.isFinite(seconds)) return null;
+    const previous = textTimers.get(timer);
+    if (previous?.text === text) return previous.endAt;
+    const projected = Math.floor(now / 1000) * 1000 + seconds * 1000;
+    const endAt = previous && Math.abs(previous.endAt - projected) <= 1000 ? previous.endAt : projected;
+    textTimers.set(timer, { text, endAt });
+    return endAt;
   }
 
   function technologyType (element) {
@@ -149,13 +161,27 @@
   }
 
   function publishQueueTimings (values, scope) {
+    clearTimeout(queueExpiry);
     const prefix = keyPrefix + scope + ':';
     const timings = Object.create(null);
+    const now = Date.now();
+    let expiresAt = Infinity;
     for (const [key, record] of Object.entries(values)) {
       if (key.startsWith(prefix) && Number.isFinite(record?.seenAt) &&
           (record.endAt === null || Number.isFinite(record.endAt))) {
+        if (record.endAt === null) {
+          const expiry = record.seenAt + staleAfter;
+          if (expiry <= now) continue;
+          expiresAt = Math.min(expiresAt, expiry);
+        }
         timings[key.slice(prefix.length)] = { endAt: record.endAt, seenAt: record.seenAt };
       }
+    }
+    if (Number.isFinite(expiresAt)) {
+      queueExpiry = setTimeout(() => {
+        queueTimingsPending = true;
+        schedule();
+      }, expiresAt - now);
     }
 
     // The planner runs in the page world. Expose only this account's timing data.
@@ -176,33 +202,33 @@
     const universe = clean(meta('ogame-universe-name')) || location.hostname.split('.')[0];
     const panel = document.querySelector(panelSelector);
     const locale = panel?.lang || meta('ogame-language') || document.documentElement.lang || navigator.language;
-    const writes = {};
-    const nextSignatures = new Map();
+    const records = {};
+    const pending = new Map();
     for (const [queue, record] of readQueues(now, numericId(meta('ogame-planet-id')), planetLabels())) {
       const key = keyPrefix + scope + ':' + queue;
       const signature = JSON.stringify(record);
-      if (signatures.get(key) !== signature || refreshSeenAt) {
-        writes[key] = { ...record, scope, universe, seenAt: now };
-        nextSignatures.set(key, signature);
+      if (observations.get(key)?.signature !== signature) {
+        const observation = { signature };
+        observations.set(key, observation);
+        pending.set(key, observation);
+        records[queue] = record;
       }
     }
-    refreshSeenAt = false;
+    const changed = pending.size > 0;
+    let saved = !changed;
     try {
-      if (Object.keys(writes).length) {
+      if (changed) {
         queueTimingsPending = true;
-        const write = pendingWrite.then(() => browser.storage.local.set(writes));
-        pendingWrite = write.catch(() => {});
-        await write;
-        for (const [key, signature] of nextSignatures) signatures.set(key, signature);
-      } else if (queueTimingsPending) {
-        await pendingWrite;
+        await browser.runtime.sendMessage({ type: 'uipp-production-save', playerId, universe, seenAt: now, records });
+        saved = true;
       }
-      if ((!panel && !queueTimingsPending) || !focused() || id !== latestRead) return;
+      if ((!queueTimingsPending && (!panel || panel === renderedPanel)) || !focused() || id !== latestRead) return;
       const values = await browser.storage.local.get(null);
       if (!focused() || id !== latestRead) return;
       publishQueueTimings(values, scope);
       queueTimingsPending = false;
       if (!panel?.isConnected) return;
+      renderedPanel = panel;
       stopClock();
       const tick = render(panel, fromStorage(values).filter(record => record.scope === scope), locale);
       if (tick()) {
@@ -211,6 +237,11 @@
         }, 1000);
       }
     } catch (error) {
+      if (!saved) {
+        for (const [key, observation] of pending) {
+          if (observations.get(key) === observation) observations.delete(key);
+        }
+      }
       if (panel && focused() && id === latestRead && panel.isConnected) {
         stopClock();
         panel.textContent = language(locale).storageError;
@@ -231,9 +262,12 @@
     if (!focused()) return;
     const relevant = mutations.some(mutation => {
       if (mutation.type === 'attributes') return mutation.target.closest(sources);
+      const target = mutation.type === 'characterData' ? mutation.target.parentElement : mutation.target;
+      if (target?.closest(legacyTimers)) return true;
+      if (mutation.type === 'characterData') return false;
       return [...mutation.addedNodes, ...mutation.removedNodes].some(node => node.nodeType === Node.ELEMENT_NODE &&
         (node.matches(sources + ', ' + panelSelector) || node.querySelector(sources + ', ' + panelSelector) ||
-          mutation.target.closest(sources)));
+          target?.closest(sources)));
     });
     if (relevant) schedule();
   });
@@ -244,6 +278,7 @@
     cancelAnimationFrame(frame);
     frame = null;
     stopClock();
+    clearTimeout(queueExpiry);
   }
 
   function syncFocus () {
@@ -253,11 +288,11 @@
       observer.observe(document.body, {
         subtree: true,
         childList: true,
+        characterData: true,
         attributes: true,
         attributeFilter: ['data-end', 'data-status']
       });
       watching = true;
-      refreshSeenAt = true;
       queueTimingsPending = true;
       schedule();
     }
@@ -268,5 +303,27 @@
   window.addEventListener('pageshow', syncFocus);
   window.addEventListener('pagehide', pause);
   document.addEventListener('visibilitychange', syncFocus);
+  browser.storage.onChanged.addListener((changes, area) => {
+    const playerId = numericId(meta('ogame-player-id'));
+    const prefix = keyPrefix + location.hostname + ':' + playerId + ':';
+    if (area !== 'local' || !playerId || !Object.keys(changes).some(key => key.startsWith(prefix))) return;
+    queueTimingsPending = true;
+    schedule();
+  });
+  document.addEventListener('click', async event => {
+    if (!event.isTrusted) return;
+    const resetButton = event.target.closest?.('[data-uipp-production-reset]');
+    const settings = resetButton?.closest('.uiEnhancementWindow');
+    const playerId = numericId(meta('ogame-player-id'));
+    if (!playerId || !settings?.querySelector('#reset-all:checked')) return;
+    const status = settings.querySelector('[data-uipp-reset-status]');
+    try {
+      await browser.runtime.sendMessage({ type: 'uipp-production-reset', playerId });
+      if (status) status.textContent = status.dataset.success;
+    } catch (error) {
+      if (status) status.textContent = status.dataset.failure;
+      console.warn('OGame Colony Ledger could not reset production storage', error);
+    }
+  }, true);
   syncFocus();
 })();

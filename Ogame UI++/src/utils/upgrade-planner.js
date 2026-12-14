@@ -56,6 +56,7 @@ var fn = function () {
     { id: 408, role: 'SHIELD', cost: [50000, 50000, 0], single: true }
   ];
   const day = 86400;
+  const idleQueueMaxAge = 15 * 60 * 1000;
 
   function number (value) {
     return value == null || String(value).trim() === '' ? null :
@@ -110,14 +111,17 @@ var fn = function () {
         const balance = projected[resource];
         const amount = number(live?.amount);
         const max = number(live?.storage) ?? balance.max;
+        const prod = number(live?.production) ?? balance.prod;
         if (tracked && amount !== null) {
-          const firstSeen = amount === balances[resource].now && max === balances[resource].max ? recorded ?? at : at;
-          balance.now = tracked[resource](amount, max, balance.prod, at, firstSeen);
+          const previous = balances[resource];
+          const sameReading = amount === previous.now && max === previous.max && prod === previous.prod;
+          balance.now = tracked[resource](amount, max, prod, at, sameReading ? recorded ?? at : at);
         } else {
-          if (tracked) tracked[resource](null, max, balance.prod, at);
+          if (tracked) tracked[resource](null, max, prod, at);
           balance.now = amount ?? balance.now;
         }
         balance.max = max;
+        balance.prod = prod;
       }
     }
     return projected;
@@ -181,7 +185,9 @@ var fn = function () {
       if ([112, 122, 132, 142].includes(family)) key = 'lfresearch:' + planetId;
     }
     const record = key && timings[key];
-    if (record?.endAt === null) return { seconds: 0, status: 'idle', seenAt: record.seenAt };
+    if (record?.endAt === null && Number.isFinite(record.seenAt) && at - record.seenAt < idleQueueMaxAge) {
+      return { seconds: 0, status: 'idle', seenAt: record.seenAt };
+    }
     if (Number.isFinite(record?.endAt) && record.endAt > at) {
       return { seconds: (record.endAt - at) / 1000, status: 'busy', seenAt: record.seenAt };
     }

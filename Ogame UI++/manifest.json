@@ -32,6 +32,10 @@
         "default_popup": "popup/production.html"
     },
     "permissions": ["storage"],
+    "background": {
+        "scripts": ["src/production/storage.js"],
+        "persistent": false
+    },
     "default_locale":"en",
     "content_scripts":[
         {
