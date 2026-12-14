@@ -251,28 +251,9 @@ var fn = function () {
         var current = window.config.players[playerId];
         var history = window.config.history[playerId];
 
-        views.history.append($([
-          '<div class="uipp-stats-charts">',
-          '<div id="chart-history"></div>',
-          '<div id="chart-pie">',
-          '<span id="highscoreContent" style="font-size:11px;">',
-          '<span id="economy" class="navButton" style="position:absolute;transform:scale(0.35);top:25px;left:50px;"></span>',
-          '<span id="research" class="navButton" style="position:absolute;transform:scale(0.35);top:55px;left:50px;"></span>',
-          '<span id="fleet" class="navButton" style="position:absolute;transform:scale(0.35);top:85px;left:50px;"></span>',
-          '<span style="position:absolute;top:45px;left:90px;">',
-          window._getPlayerScoreTrend(playerId, 'e', 2, 10).html,
-          '</span>',
-          '<span style="position:absolute;top:75px;left:90px;">',
-          window._getPlayerScoreTrend(playerId, 'r', 2, 10).html,
-          '</span>',
-          '<span style="position:absolute;top:105px;left:90px;">',
-          window._getPlayerScoreTrend(playerId, 'm', 2, 10).html,
-          '</span>',
-          '</span>',
-          '</div>',
-          '</div>'
-        ].join('')));
-        window._renderScoreCharts(views.history.find('#chart-history')[0], views.history.find('#chart-pie')[0], history, current);
+        const charts = $('<div class="uipp-stats-charts">');
+        window._renderScoreCharts(charts[0], history, current);
+        views.history.append(charts);
       }
 
       var globalProdWorth = 0;

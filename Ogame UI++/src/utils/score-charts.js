@@ -1,8 +1,11 @@
 var fn = function () {
   'use strict';
 
-  const colors = ['#d4ad3f', '#3aa272', '#dc5b55'];
-  const keys = ['e', 'r', 'm'];
+  const series = [
+    { history: 'e', snapshot: 'economyScore', label: 'IDLES_ECONOMY_POINTS', color: '#d4ad3f' },
+    { history: 'r', snapshot: 'researchScore', label: 'STATS_RESEARCH_POINTS', color: '#3aa272' },
+    { history: 'm', snapshot: 'militaryScore', label: 'IDLES_MILITARY_POINTS', color: '#dc5b55' }
+  ];
   const total = values => values.reduce((sum, value) => sum + value, 0);
   const score = value => {
     const number = Number(value);
@@ -16,19 +19,23 @@ var fn = function () {
     return node;
   }
 
-  function chart (container, width, height, label) {
-    const node = svg('svg', {
+  function chart (titleKey, kind, width, height) {
+    const label = window._translate(titleKey);
+    const figure = document.createElement('figure');
+    figure.className = 'uipp-score-chart uipp-score-chart-' + kind;
+    const caption = document.createElement('figcaption');
+    caption.textContent = label;
+    const graph = svg('svg', {
       viewBox: '0 0 ' + width + ' ' + height, width: '100%', height, role: 'img', 'aria-label': label
     });
-    container.replaceChildren(node);
-    return node;
+    figure.append(caption, graph);
+    return { figure, graph };
   }
 
-  function renderHistory (container, history) {
+  function renderHistory (graph, history) {
     const points = Object.values(history)
       .filter(day => Number.isFinite(day.t) && Number.isFinite(new Date(day.t).getTime()))
       .sort((a, b) => a.t - b.t);
-    const graph = chart(container, 420, 200, window._translate('POINTS'));
     if (!points.length) return;
 
     const left = 44;
@@ -37,7 +44,7 @@ var fn = function () {
     const bottom = 175;
     const start = points[0].t;
     const span = points.at(-1).t - start;
-    const max = points.reduce((largest, day) => Math.max(largest, total(keys.map(key => score(day[key])))), 1);
+    const max = points.reduce((largest, day) => Math.max(largest, total(series.map(item => score(day[item.history])))), 1);
     const x = time => span ? left + (time - start) / span * (right - left) : left;
     const y = value => bottom - value / max * (bottom - top);
     const locale = window._getUippLanguage();
@@ -58,17 +65,18 @@ var fn = function () {
       graph.append(svg('text', { ...label, x: x(time), y: 193, 'text-anchor': 'middle' }, dates.format(time)));
     }
 
-    keys.forEach((key, index) => {
-      const positions = points.map(day => x(day.t) + ',' + y(total(keys.slice(index).map(key => score(day[key])))));
-      positions.push(x(points.at(-1).t) + ',' + bottom, x(start) + ',' + bottom);
-      graph.append(svg('polygon', { points: positions.join(' '), fill: colors[index], 'fill-opacity': 0.72 }));
+    series.forEach((item, index) => {
+      const lower = points.map(day => total(series.slice(index + 1).map(entry => score(day[entry.history]))));
+      const upperEdge = points.map((day, point) => x(day.t) + ',' + y(lower[point] + score(day[item.history])));
+      const lowerEdge = points.map((day, point) => x(day.t) + ',' + y(lower[point])).reverse();
+      const band = svg('polygon', { points: [...upperEdge, ...lowerEdge].join(' '), fill: item.color, 'fill-opacity': 0.85 });
+      band.append(svg('title', {}, window._translate(item.label)));
+      graph.append(band);
     });
   }
 
-  function renderSplit (container, current) {
-    const names = ['IDLES_ECONOMY_POINTS', 'STATS_RESEARCH_POINTS', 'IDLES_MILITARY_POINTS'].map(key => window._translate(key));
-    const graph = chart(container, 170, 170, names.join(' / '));
-    const scores = [current.economyScore, current.researchScore, current.militaryScore].map(score);
+  function renderSplit (graph, current) {
+    const scores = series.map(item => score(current[item.snapshot]));
     const sum = total(scores);
     if (!(sum > 0)) return;
 
@@ -76,20 +84,40 @@ var fn = function () {
     scores.forEach((value, index) => {
       if (!value) return;
       const length = 100 * value / sum;
+      const item = series[index];
       const segment = svg('circle', {
-        cx: 85, cy: 85, r: 74, fill: 'none', stroke: colors[index], 'stroke-width': 12,
+        cx: 85, cy: 85, r: 74, fill: 'none', stroke: item.color, 'stroke-width': 12,
         pathLength: 100, 'stroke-dasharray': length + ' ' + (100 - length),
         'stroke-dashoffset': -offset, transform: 'rotate(-90 85 85)'
       });
-      segment.append(svg('title', {}, names[index] + ' · ' + window.uipp_scoreHumanReadable(value)));
+      segment.append(svg('title', {}, window._translate(item.label) + ' · ' + window.uipp_scoreHumanReadable(value)));
       graph.append(segment);
       offset += length;
     });
   }
 
-  window._renderScoreCharts = function (historyChart, splitChart, history, scores) {
-    renderHistory(historyChart, history);
-    renderSplit(splitChart, scores);
+  function legend () {
+    const list = document.createElement('ul');
+    list.className = 'uipp-score-legend';
+    list.setAttribute('aria-label', window._translate('STATS_SCORE_LEGEND'));
+    for (const { label, color } of series) {
+      const entry = document.createElement('li');
+      const swatch = document.createElement('span');
+      swatch.className = 'uipp-score-swatch';
+      swatch.style.backgroundColor = color;
+      swatch.setAttribute('aria-hidden', 'true');
+      entry.append(swatch, window._translate(label));
+      list.append(entry);
+    }
+    return list;
+  }
+
+  window._renderScoreCharts = function (container, history, scores) {
+    const timeline = chart('STATS_SCORE_TREND', 'history', 420, 200);
+    const breakdown = chart('STATS_SCORE_SPLIT', 'split', 170, 170);
+    renderHistory(timeline.graph, history);
+    renderSplit(breakdown.graph, scores);
+    container.replaceChildren(legend(), timeline.figure, breakdown.figure);
   };
 };
 

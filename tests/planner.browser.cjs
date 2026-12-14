@@ -154,3 +154,49 @@ test('the Statistics menu renders empire totals and selectable planet figures', 
   await metal.click();
   assert.deepEqual(await page.locator('.uipp-stats-selection dd').allTextContents(), ['140', '0', '0']);
 });
+
+test('Statistics history labels both charts and shares the same legend colors on narrow screens', async t => {
+  const page = await localPage(t, `<!doctype html><meta name="ogame-player-id" content="123">
+    <ul id="menuTable"></ul>
+    <div id="contentWrapper"><div id="pageContent"><div id="middle"></div></div></div>`);
+  await page.evaluate(() => {
+    window.config = {
+      language: 'it',
+      features: { charts: true },
+      tradeRate: [3, 2, 1],
+      inprog: {},
+      my: { planets: {} },
+      players: { 123: { economyScore: 600, researchScore: 300, militaryScore: 150 } },
+      history: { 123: {
+        '2026-01-01': { t: Date.UTC(2026, 0, 1), e: 500, r: 250, m: 125, g: 875 },
+        '2026-01-02': { t: Date.UTC(2026, 0, 2), e: 600, r: 300, m: 150, g: 1050 }
+      } }
+    };
+    window.uipp_scoreHumanReadable = String;
+  });
+  await load(page, ['src/utils/i18n.js', 'src/utils/on-menu-click.js', 'src/utils/get-resources-worth.js',
+    'src/utils/history-utils.js', 'src/utils/stats-model.js', 'src/utils/score-charts.js', 'src/tab-stats.js', 'style.js']);
+  await page.evaluate(() => window._addTabStats());
+  await page.locator('#menuTable .stats a').click();
+  await page.getByRole('tab', { name: 'Storico' }).click();
+
+  const section = page.getByRole('tabpanel', { name: 'Storico' });
+  const legend = section.getByRole('list', { name: 'Legenda dei punteggi' });
+  assert.deepEqual(await legend.getByRole('listitem').allTextContents(), ['Punti economia', 'Punti ricerca', 'Punti militari']);
+  const timeline = section.getByRole('img', { name: 'Andamento dei punteggi' });
+  const split = section.getByRole('img', { name: 'Ripartizione all’ultima rilevazione' });
+  assert.deepEqual(await section.locator('figcaption').allTextContents(), ['Andamento dei punteggi', 'Ripartizione all’ultima rilevazione']);
+  const legendColors = await legend.locator('.uipp-score-swatch').evaluateAll(nodes => nodes.map(node => node.style.backgroundColor));
+  assert.deepEqual(await timeline.locator('polygon').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fill)), legendColors);
+  assert.deepEqual(await split.locator('circle').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).stroke)), legendColors);
+  const [economy, research, military] = await timeline.locator('polygon').evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute('points').split(' ')));
+  assert.deepEqual(economy.slice(2).reverse(), research.slice(0, 2));
+  assert.deepEqual(research.slice(2).reverse(), military.slice(0, 2));
+
+  await page.setViewportSize({ width: 425, height: 900 });
+  const boxes = await section.locator('figure').evaluateAll(figures =>
+    figures.map(figure => ({ top: figure.getBoundingClientRect().top, bottom: figure.getBoundingClientRect().bottom })));
+  assert.ok(boxes[1].top > boxes[0].bottom);
+  assert.ok(await legend.isVisible());
+});
