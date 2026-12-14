@@ -69,22 +69,34 @@ var fn = function () {
       (Number(parts[3]) || 0) * 60 + (Number(parts[4]) || 0);
   }
 
+  function projectAmount (now, max, prod, seconds) {
+    const ceiling = Math.max(now, max === null ? Infinity : max);
+    return now === null || (prod === null && seconds > 0) ? null :
+      Math.max(0, Math.min(ceiling, now + prod * seconds));
+  }
+
+  function trackAmount () {
+    let sample;
+    return (amount, max, prod, now, firstSeen = now) => {
+      // Some resource bar values stay fixed between updates. Keep the time of the last reading.
+      if (!sample || sample.amount !== amount || sample.max !== max || sample.prod !== prod) {
+        sample = { amount, max, prod, at: sample ? now : firstSeen };
+      }
+      if (prod === null) return amount;
+      return projectAmount(amount, max, prod, Math.max(0, (now - sample.at) / 1000));
+    };
+  }
+
   function project (planetResources, seconds) {
     const balances = {};
     for (const resource of resources) {
       const { now, max, prod } = planetResources[resource];
-      const ceiling = Math.max(now, max === null ? Infinity : max);
-      balances[resource] = {
-        now: now === null || (prod === null && seconds > 0) ? null :
-          Math.max(0, Math.min(ceiling, now + prod * seconds)),
-        max,
-        prod
-      };
+      balances[resource] = { now: projectAmount(now, max, prod, seconds), max, prod };
     }
     return balances;
   }
 
-  function snapshot (planetResources, at, currentPlanet) {
+  function snapshot (planetResources, at, currentPlanet, tracked) {
     const balances = {};
     for (const resource of resources) {
       const source = planetResources[resource] || {};
@@ -95,8 +107,17 @@ var fn = function () {
     if (currentPlanet && typeof resourcesBar !== 'undefined') {
       for (const resource of resources) {
         const live = resourcesBar?.resources?.[resource];
-        projected[resource].now = number(live?.amount) ?? projected[resource].now;
-        projected[resource].max = number(live?.storage) ?? projected[resource].max;
+        const balance = projected[resource];
+        const amount = number(live?.amount);
+        const max = number(live?.storage) ?? balance.max;
+        if (tracked && amount !== null) {
+          const firstSeen = amount === balances[resource].now && max === balances[resource].max ? recorded ?? at : at;
+          balance.now = tracked[resource](amount, max, balance.prod, at, firstSeen);
+        } else {
+          if (tracked) tracked[resource](null, max, balance.prod, at);
+          balance.now = amount ?? balance.now;
+        }
+        balance.max = max;
       }
     }
     return projected;
@@ -490,7 +511,7 @@ var fn = function () {
   }
 
   window.uipp_upgradePlanner = {
-    resources, day, number, duration, snapshot, availability, queueTimings, queueSlot, startEstimate,
+    resources, day, number, duration, snapshot, trackAmount, availability, queueTimings, queueSlot, startEstimate,
     simulate, timeline, readLevels, observe, candidates, productionGain, goalIds, maxGoalLevel, knownLevel,
     goalPath, defenseOptions
   };

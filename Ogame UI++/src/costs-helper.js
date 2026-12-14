@@ -13,6 +13,8 @@ var fn = function () {
 
     var resNames = planner.resources;
     var missingResources = {};
+    var trackedResources = Object.fromEntries(resNames.map(res => [res, planner.trackAmount()]));
+    var trackedPopulation = planner.trackAmount();
     var updateTiming;
     var closeTimingPanel;
     document.addEventListener('uipp-queue-timings', function () { updateTiming?.(); });
@@ -102,7 +104,7 @@ var fn = function () {
       var wrapper = content.closest('#technologydetails_wrapper') || content.closest('#technologydetails_content');
       var duration = planner.duration($detail.find('.build_duration time').attr('datetime'));
       var { panel, update } = window.uipp_upgradePlannerView.createSidebar();
-      var populationTimer;
+      var timingTimer;
 
       function placePanel () {
         if (panel.hidden) return;
@@ -129,9 +131,15 @@ var fn = function () {
           closeTimingPanel();
           return;
         }
+        var wasHidden = panel.hidden;
         panel.hidden = !menu.offsetWidth || !wrapper.offsetHeight || !content.getClientRects().length ||
           getComputedStyle(content).visibility !== 'visible';
         placePanel();
+        if (wasHidden) refreshTiming();
+      }
+
+      function refreshTiming () {
+        if (!panel.hidden && !document.hidden) updateTiming?.();
       }
 
       // The game can hide the details without clearing their markup.
@@ -145,13 +153,15 @@ var fn = function () {
       size.observe(menu);
       window.addEventListener('resize', syncVisibility);
       window.addEventListener('scroll', placePanel, { passive: true });
+      document.addEventListener('visibilitychange', refreshTiming);
 
       closeTimingPanel = function () {
         changes.disconnect();
         size.disconnect();
-        if (populationTimer) window.clearInterval(populationTimer);
+        window.clearInterval(timingTimer);
         window.removeEventListener('resize', syncVisibility);
         window.removeEventListener('scroll', placePanel);
+        document.removeEventListener('visibilitychange', refreshTiming);
         panel.remove();
         updateTiming = null;
         closeTimingPanel = null;
@@ -162,8 +172,8 @@ var fn = function () {
         var now = Date.now();
         var planetId = document.querySelector('meta[name=ogame-planet-id]')?.content;
         var slot = planner.queueSlot(planner.queueTimings(), technologyId, planetId, now);
-        var balances = planner.snapshot(resources, now, true);
-        var lifeforms = requiredPopulation && population.estimate(requiredPopulation, technologyId);
+        var balances = planner.snapshot(resources, now, true, trackedResources);
+        var lifeforms = requiredPopulation && population.estimate(requiredPopulation, technologyId, now, trackedPopulation);
         var wait = lifeforms?.seconds ?? 0;
         var estimate = planner.startEstimate(balances, costs, Math.max(slot.seconds, Number.isFinite(wait) ? wait : 0));
         var tile = document.querySelector('.technology[data-technology="' + technologyId + '"]');
@@ -178,9 +188,7 @@ var fn = function () {
         });
       }
       updateTiming();
-      if (requiredPopulation) populationTimer = window.setInterval(function () {
-        if (!panel.hidden && !document.hidden) updateTiming?.();
-      }, 5000);
+      timingTimer = window.setInterval(refreshTiming, 1000);
     }
 
     function _addProductionMaximumBuildableTextHelper (costs, balances) {

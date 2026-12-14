@@ -84,6 +84,17 @@ var fn = function () {
     return metric;
   }
 
+  function countdown (seconds) {
+    let remaining = Math.ceil(seconds);
+    const parts = [];
+    for (const [unit, size] of [['DAY', planner.day], ['HOUR', 3600], ['MINUTE', 60], ['SECOND', 1]]) {
+      const count = Math.floor(remaining / size);
+      if (count || parts.length || unit === 'SECOND') parts.push(count + window._translate('TIME_' + unit));
+      remaining %= size;
+    }
+    return parts.join(' ');
+  }
+
   function sidebarPopulation ({ actual, required, missing, housing, food, maximum, recommendations, seconds }) {
     const format = value => value === null ? unknown : quantity(value);
     const section = element('div', undefined, { class: 'uipp-estimate-population' });
@@ -103,7 +114,7 @@ var fn = function () {
     if (missing === 0) section.append(element('p', t('POPULATION_READY'), { 'data-state': 'ready' }));
     if (missing > 0) section.append(element('p', t('POPULATION_MISSING', { missing: quantity(missing) }), { 'data-state': 'warning' }));
     if (missing > 0 && Number.isFinite(seconds)) {
-      section.append(element('p', t('POPULATION_WAIT', { time: time(seconds) })));
+      section.append(element('p', t('POPULATION_WAIT', { time: countdown(seconds) })));
     } else if (missing !== 0 && !recommendations.length) {
       section.append(element('p', t('POPULATION_UNKNOWN')));
     }
@@ -161,13 +172,16 @@ var fn = function () {
       prerequisites.append(sidebarMetric(t('SIDEBAR_RESOURCES'), t('SIDEBAR_AVAILABLE'), null, 'ready'));
     } else {
       const limiting = resources.limiting ? resourceName(resources.limiting) : null;
-      const wait = t('SIDEBAR_IN', { time: time(resources.seconds) });
+      const wait = t('SIDEBAR_IN', { time: countdown(resources.seconds) });
       prerequisites.append(sidebarMetric(t('SIDEBAR_RESOURCES'), limiting ? limiting + ' · ' + wait : wait,
         date(resources.seconds, now)));
     }
     if (showSlot) {
       const slotLabel = t('SIDEBAR_QUEUE');
-      if (slot.status === 'busy') prerequisites.append(sidebarMetric(t('SIDEBAR_QUEUE_BUSY'), date(slot.seconds, now)));
+      if (slot.status === 'busy') {
+        prerequisites.append(sidebarMetric(t('SIDEBAR_QUEUE_BUSY'), date(slot.seconds, now),
+          t('SIDEBAR_IN', { time: countdown(slot.seconds) })));
+      }
       else if (slot.status === 'idle') {
         prerequisites.append(sidebarMetric(slotLabel, t('SIDEBAR_QUEUE_IDLE'), date((slot.seenAt - now) / 1000, now)));
       } else prerequisites.append(sidebarMetric(slotLabel, t('SIDEBAR_CHECK')));

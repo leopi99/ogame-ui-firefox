@@ -74,12 +74,14 @@ var fn = function () {
     };
   }
 
-  function estimate (requirement, technologyId) {
+  function estimate (requirement, technologyId, now, track) {
     const { required } = requirement;
     const { current, housing, food, rate, hungry } = population();
-    const actual = current === null ? null : Math.floor(current);
-    const missing = required === null || actual === null ? null : Math.max(0, required - actual);
     const maximum = housing === null || food === null ? null : Math.min(housing, food);
+    const observedRate = !hungry && maximum !== null ? rate : null;
+    const projected = track ? track(current, maximum, observedRate, now) : current;
+    const actual = projected === null ? null : Math.floor(projected);
+    const missing = required === null || actual === null ? null : Math.max(0, required - actual);
     const family = Math.floor(technologyId / 100);
     const needsHousing = required !== null && housing !== null && housing < required;
     const needsFood = required !== null && food !== null && food < required;
@@ -93,7 +95,7 @@ var fn = function () {
     let seconds = Infinity;
     if (missing === 0) seconds = 0;
     if (missing > 0 && maximum !== null && maximum >= required && rate > 0 && !hungry) {
-      seconds = (required - current) / rate;
+      seconds = (required - projected) / rate;
     }
     return { required, actual, missing, housing, food, maximum, needsHousing, needsFood, recommendations, seconds };
   }
