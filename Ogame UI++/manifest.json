@@ -19,13 +19,16 @@
 			"16":"icon_16.png",
 			"48":"icon_48.png"
         },
-        "default_title": "__MSG_appName__"
+        "default_title": "__MSG_appName__",
+        "default_popup": "popup/production.html"
     },
+    "permissions": ["storage"],
     "default_locale":"en",
     "content_scripts":[
         {
             "css":[
-                "lib/chartist.min.css"
+                "lib/chartist.min.css",
+                "src/production/summary.css"
             ],
             "js":[
                 "src/utils/edit-note.js",
@@ -71,7 +74,9 @@
                 "src/tab-stats.js",
                 "src/tab-topflop.js",
                 "style.js",
-                "main.js"
+                "main.js",
+                "src/production/summary.js",
+                "src/production/page.js"
             ],
             "matches":[
                 "http://*.ogame.gameforge.com/game/*",

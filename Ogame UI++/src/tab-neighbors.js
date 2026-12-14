@@ -54,7 +54,7 @@ var fn = function () {
         var tr = '<tr id="planet_' + neighbour.coords[0] + '_' + neighbour.coords[1] + '_' + neighbour.coords[2] + '">';
 
         var td = '';
-        td += '<td><a href="/game/index.php?page=galaxy&galaxy=' + neighbour.coords[0] + '&system=' + neighbour.coords[1] + '&position=' + neighbour.coords[2] + '">[' + neighbour.coords[0] + ':' + neighbour.coords[1] + ':' + neighbour.coords[2] + ']</a></td>';
+        td += '<td><a href="/game/index.php?page=ingame&component=galaxy&galaxy=' + neighbour.coords[0] + '&system=' + neighbour.coords[1] + '&position=' + neighbour.coords[2] + '">[' + neighbour.coords.join(':') + ']</a></td>';
         td += '<td data-value="' + window._getPlayerScoreTrend(neighbour.id, 'g').n + '">' + window._getPlayerScoreTrend(neighbour.id, 'g').html + '</td>';
         td += '<td class="tooltip js_hideTipOnMobile" title="' + window._translate('ECONOMY_SCORE_LONG', {
           noBold: true,

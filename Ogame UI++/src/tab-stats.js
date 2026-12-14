@@ -49,6 +49,8 @@ var fn = function () {
         return planetOrder.indexOf(a.coords.join(':')) > planetOrder.indexOf(b.coords.join(':')) ? 1 : -1;
       });
 
+      $wrapper.append($('<section class="uipp-production-status" data-uipp-production></section>'));
+
       if (window.config.features.nextbuilds) {
         $wrapper.append(window.uipp_upgradePlannerView.render(myPlanets));
       }

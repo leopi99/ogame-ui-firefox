@@ -94,7 +94,7 @@ var fn = function () {
         var tr = '<tr id="planet_' + idle.coords[0] + '_' + idle.coords[1] + '_' + idle.coords[2] + '"  data-filter-flight-time="' + idle.flightTime + '" data-filter-economy-score="' + idle.economyScore + '" data-filter-military-score="' + idle.militaryScore + '">';
 
         var td = '';
-        td += '<td><a href="/game/index.php?page=galaxy&galaxy=' + idle.coords[0] + '&system=' + idle.coords[1] + '&position=' + idle.coords[2] + '">[' + idle.coords[0] + ':' + idle.coords[1] + ':' + idle.coords[2] + ']</a></td>';
+        td += '<td><a href="/game/index.php?page=ingame&component=galaxy&galaxy=' + idle.coords[0] + '&system=' + idle.coords[1] + '&position=' + idle.coords[2] + '">[' + idle.coords.join(':') + ']</a></td>';
         td += '<td style="white-space:nowrap" data-value="' + idle.flightTime + '">' + window._time(idle.flightTime) + '</td>';
         td += '<td data-value="' + idle.economyScore + '"><a class="tooltip js_hideTipOnMobile" href="?page=highscore&searchRelId=' + idle.id + '&category=1&type=1" title="' + window._translate('ECONOMY_SCORE_LONG', {
           noBold: true,
