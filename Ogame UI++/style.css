@@ -130,16 +130,54 @@ left: -150%; width: 400%; font-size: 1.1em; padding-bottom: 1px;
   padding: 5px
 }
 .uipp-upgrade-planner {
-  margin: 0 0 18px; padding: 12px; border: 1px solid #354455; color: #d7e1eb;
-}
-.uipp-upgrade-planner h3, .uipp-upgrade-planner h4 {
-  margin: 0 0 8px; padding: 0; color: #f0f4f8;
+  min-width: 0; margin: 0 0 18px; color: var(--stats-text, #d7e1eb); container-type: inline-size;
 }
 .uipp-upgrade-planner p {
-  margin: 8px 0; line-height: 1.4;
+  margin: 0 0 8px; line-height: 1.45;
 }
-.uipp-upgrade-planner .uipp-table th {
-  padding: 6px; cursor: default; font-size: 11px;
+.uipp-plan-toolbar {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--stats-border, #344658);
+}
+.uipp-plan-nav { display: flex; flex-wrap: wrap; gap: 5px; }
+.uipp-upgrade-planner .uipp-plan-nav button {
+  min-height: 34px; padding: 6px 9px; border: 1px solid var(--stats-border, #344658); border-radius: 5px;
+  background: #182637; color: var(--stats-text, #d7e1eb); font: inherit; cursor: pointer;
+}
+.uipp-upgrade-planner .uipp-plan-nav button[aria-pressed="true"] {
+  background: #23394d; border-color: var(--stats-accent, #8bc8ff); color: #fff; font-weight: bold;
+}
+.uipp-plan-view { min-width: 0; padding-top: 12px; }
+.uipp-plan-view[hidden], .uipp-plan-controls[hidden] { display: none; }
+.uipp-goal-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.uipp-upgrade-planner :is(.uipp-goal-summary p, .uipp-plan-callout) {
+  padding: 8px 10px; background: #192b3a; border-radius: 5px; font-weight: 600;
+}
+.uipp-upgrade-planner .uipp-goal-summary p { margin: 0; }
+.uipp-plan-context { display: block; margin-top: 3px; font-weight: normal; color: var(--stats-muted, #b7c8db); }
+.uipp-plan-result { font-weight: 600; }
+.uipp-plan-notes { margin: 6px 0 8px; color: var(--stats-muted, #b7c8db); font-size: 12px; }
+.uipp-plan-notes summary { cursor: pointer; }
+.uipp-plan-notes p { margin: 4px 0 0; }
+.uipp-upgrade-planner .uipp-table th { cursor: default; }
+.uipp-upgrade-planner .uipp-table td { vertical-align: top; }
+@container (max-width: 560px) {
+  .uipp-upgrade-planner .uipp-table { display: block; min-width: 0; background: transparent; }
+  .uipp-upgrade-planner .uipp-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .uipp-upgrade-planner .uipp-table tbody { display: grid; gap: 8px; }
+  .uipp-upgrade-planner .uipp-table tbody tr {
+    display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--stats-border, #344658);
+    border-radius: 5px; background: var(--stats-panel, #111d2a);
+  }
+  .uipp-upgrade-planner .uipp-table tbody :is(th, td) { min-width: 0; padding: 2px 0; border: 0; }
+  .uipp-upgrade-planner .uipp-table td[data-label] { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 2px 8px; }
+  .uipp-upgrade-planner .uipp-table td[data-label]::before {
+    content: attr(data-label); content: attr(data-label) / ""; color: var(--stats-muted, #b7c8db);
+  }
+  .uipp-upgrade-planner .uipp-table td[data-label] > * { min-width: 0; }
+  .uipp-upgrade-planner .uipp-table td { overflow-wrap: anywhere; }
 }
 .uipp-upgrade-estimates {
   box-sizing: border-box; clear: both; margin: 8px 0; padding: 10px; border: 1px solid #415267;
@@ -198,17 +236,15 @@ left: -150%; width: 400%; font-size: 1.1em; padding-bottom: 1px;
 .uipp-estimate-transport dl { display: grid; gap: 6px; }
 .uipp-estimate-transport p { margin: 6px 0 0; color: #b7c8db; font-size: 11px; }
 @container (max-width: 128px) { .uipp-estimate-counts { grid-template-columns: 1fr; } }
-.uipp-plan-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; }
-.uipp-plan-control { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.uipp-plan-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.uipp-plan-control { display: inline-grid; gap: 4px; min-width: 0; color: var(--stats-muted, #b7c8db); }
 .uipp-plan-control[hidden] { display: none; }
 .uipp-plan-control select, .uipp-plan-control input {
-  visibility: visible; max-width: 230px; padding: 3px 4px; background: #182531; color: #f0f4f8; border: 1px solid #607286;
+  visibility: visible; min-height: 32px; max-width: min(230px, 100%); padding: 4px 6px;
+  background: #182531; color: #f0f4f8; border: 1px solid #607286; border-radius: 4px;
 }
 .uipp-plan-control input { width: 70px; }
 .uipp-goal-table input { width: 6em; max-width: 100%; visibility: visible; color: #e8eef5; background: #182531; }
-.uipp-defense-plan { margin: 12px 0; padding: 8px 10px; border: 1px solid #415267; }
-.uipp-defense-plan summary { cursor: pointer; color: #f0f4f8; font-weight: bold; }
-.uipp-defense-plan[open] summary { margin-bottom: 8px; }
 .uipp-plan-requirements { padding-left: 18px; margin-bottom: 8px; list-style: disc; }
 .uipp-table.bordered td {
   border-top: 1px solid rgba(255, 255, 255, 0.3)

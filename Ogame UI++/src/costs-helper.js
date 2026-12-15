@@ -3,7 +3,8 @@
   window._addCostsHelperInterval = function _addCostsHelperInterval () {
     var planner = window.uipp_upgradePlanner;
     var population = window.uipp_lifeformPopulation;
-    var isShipyard = new URLSearchParams(location.search).get('component') === 'shipyard';
+    var component = new URLSearchParams(location.search).get('component');
+    var offersNativeMaximum = component === 'shipyard' || component === 'defenses';
     if (window.config.features.nextbuilds) planner.readLevels();
     var resources = window._getCurrentPlanetResources();
 
@@ -54,7 +55,7 @@
       if (hasResourceCosts) {
 
         // Keep the extra quantity hint on other pages for players without Commander.
-        if (!isShipyard && (window.config.features.missingresources || window.config.features.minetext) &&
+        if (!offersNativeMaximum && (window.config.features.missingresources || window.config.features.minetext) &&
             $('.commander.on').length === 0) {
           _addProductionMaximumBuildableTextHelper(costs, balances);
         }

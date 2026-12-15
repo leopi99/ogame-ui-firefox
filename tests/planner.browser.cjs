@@ -28,16 +28,22 @@ async function load (page, files) {
   }
 }
 
-test('the shipyard keeps OGame’s quantity without appending an extension count', async t => {
+test('the shipyard and defences keep OGame’s quantity without appending an extension count', async t => {
+  for (const [component, id] of [['shipyard', 202], ['defenses', 401]]) {
+    await t.test(component, async t => checkQuantity(t, component, id));
+  }
+});
+
+async function checkQuantity (t, component, id) {
   const page = await localPage(t, `<!doctype html>
-    <div id="technologydetails_content"><div id="technologydetails" data-technology-id="202">
+    <div id="technologydetails_content"><div id="technologydetails" data-technology-id="${id}">
       <div class="content">
         <div class="information"><div class="build_amount">
           <label for="build_amount">Quantità</label><input id="build_amount"><span id="native-maximum">(3)</span>
         </div></div>
         <div class="costs"><span class="metal tooltip" data-value="1000"></span></div>
       </div>
-    </div></div>`, 'https://s282-it.ogame.gameforge.com/game/index.php?page=ingame&component=shipyard');
+    </div></div>`, 'https://s282-it.ogame.gameforge.com/game/index.php?page=ingame&component=' + component);
   await load(page, ['src/utils/upgrade-planner.js', 'src/utils/dom-events.js', 'src/costs-helper.js']);
   await page.evaluate(() => {
     window.config = { features: { missingresources: true } };
@@ -51,7 +57,7 @@ test('the shipyard keeps OGame’s quantity without appending an extension count
   assert.equal(await page.locator('.costs .metal.enhanced').count(), 1);
   assert.equal(await page.locator('.build_amount label').textContent(), 'Quantità');
   assert.equal(await page.locator('#native-maximum').textContent(), '(3)');
-});
+}
 
 test('the sidebar counts down resources, the queue and population using live production', async t => {
   const page = await localPage(t, `<!doctype html><meta name="ogame-planet-id" content="2">
@@ -334,7 +340,7 @@ test('native Resource Settings feed production statistics and estimates only whi
   assert.deepEqual(satellites.costs, { metal: 0, crystal: 16000, deuterium: 4000 });
   assert.ok(satellites.production.metal > solar.production.metal);
   assert.equal(satellites.production.crystal, null, 'A mine rate that was not read remains unknown.');
-  await page.getByText('Recupero dell’energia', { exact: true }).click();
+  await page.getByRole('button', { name: 'Energia', exact: true }).click();
   await page.getByRole('row', { name: /Satelliti solari × 8/ }).waitFor();
 
   await page.locator('#menuTable .stats a').click();
@@ -359,26 +365,52 @@ test('defence inventory joins planet quantities to observed global lifeform bonu
       <li class="technology" data-technology="403" data-status="on" aria-label="Laser pesante"><span class="level">3</span></li></ul>`,
   'https://s282-it.ogame.gameforge.com/game/index.php?page=ingame&component=lfbonuses');
   await load(page, ['src/utils/i18n.js', 'src/utils/formatter-time.js', 'src/utils/get-resources-worth.js',
-    'src/utils/upgrade-planner.js', 'src/utils/defense-bonuses.js', 'src/upgrade-planner-view.js']);
+    'src/utils/formulas.js', 'src/utils/upgrade-planner.js', 'src/utils/defense-bonuses.js',
+    'src/upgrade-planner-view.js', 'style.css']);
   const counts = await page.evaluate(() => {
     const resources = Object.fromEntries(['metal', 'crystal', 'deuterium'].map(key =>
-      [key, { now: 0, max: 10000, prod: 0 }]));
-    const planet = { name: 'Terra', coords: [1, 2, 3], resources };
-    window.config = { language: 'it', tradeRate: [3, 2, 1], my: { planets: { '[1:2:3]': planet } }, inprog: {} };
+      [key, { now: 0, max: 10000, prod: 1 }]));
+    resources.energy = 500;
+    const planet = { name: 'Terra', coords: [1, 2, 3], resources, planningLevels: { 1: 2 } };
+    const colony = { name: 'Colonia', coords: [1, 2, 4], resources, planningLevels: { 1: 4 }, planningDefense: {
+      401: { name: 'Lanciamissili', count: 40, locked: false }
+    } };
+    window.config = { language: 'it', tradeRate: [3, 2, 1], universe: { speed: 1 },
+      my: { planets: { '[1:2:3]': planet, '[1:2:4]': colony } }, inprog: {} };
     window._saveConfig = () => {};
     window._getCurrentPlanetCoordinates = () => [1, 2, 3];
     window.uipp_captureDefenseBonuses();
     window.uipp_upgradePlanner.readLevels();
-    document.body.append(window.uipp_upgradePlannerView.render([planet]));
+    const dashboard = document.createElement('div');
+    dashboard.className = 'uipp-stats-dashboard';
+    dashboard.append(window.uipp_upgradePlannerView.render([planet, colony]));
+    document.body.append(dashboard);
     return window.config.lifeformDefense.units;
   });
   assert.deepEqual(counts[401], { hull: 2.5, shield: 0, attack: 4 });
-  await page.getByText('Pianifica la difesa del pianeta', { exact: true }).click();
+  await page.getByRole('button', { name: 'Difese', exact: true }).click();
   await page.getByText('Inventario e bonus delle difese', { exact: true }).click();
   const inventory = page.getByRole('region', { name: /Inventario e bonus/ });
   assert.deepEqual((await inventory.getByRole('row', { name: /Lanciamissili/ }).locator('td').allTextContents())
     .map(text => text.replace(/\s/g, '')), ['12', '+2,5%', '0%', '+4%']);
   assert.deepEqual(await inventory.getByRole('row', { name: /Laser pesante/ }).locator('td').allTextContents(), ['3', '—', '—', '—']);
+  const planet = page.getByRole('combobox', { name: 'Pianeta', exact: true });
+  assert.equal(await planet.count(), 1);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await planet.selectOption({ label: 'Colonia [1:2:4]' });
+  assert.match(await inventory.getByRole('row', { name: /Lanciamissili/ }).innerText(), /40/);
+  assert.equal(await inventory.evaluate(region => region.scrollWidth === region.clientWidth), true);
+  await page.getByRole('button', { name: 'Energia', exact: true }).click();
+  assert.equal(await planet.inputValue(), '1');
+  assert.equal(await inventory.isVisible(), false);
+  await page.getByRole('button', { name: 'Confronto', exact: true }).click();
+  const comparison = page.getByRole('region', { name: 'Confronto', exact: true });
+  assert.equal(await comparison.getByRole('row', { name: /Miniera di metallo 5/i }).count(), 1);
+  assert.equal(await comparison.getByRole('row', { name: /Miniera di metallo 3/i }).count(), 0);
+  await comparison.getByRole('combobox', { name: 'Pianeti da confrontare' }).selectOption('all');
+  assert.equal(await comparison.getByRole('row', { name: /Miniera di metallo 3/i }).count(), 1);
+  await page.getByRole('button', { name: 'Percorsi', exact: true }).click();
+  assert.equal(await page.getByRole('region', { name: 'Percorsi', exact: true }).getByRole('table').count(), 1);
 });
 
 test('Statistics history labels both charts and shares the same legend colors on narrow screens', async t => {
