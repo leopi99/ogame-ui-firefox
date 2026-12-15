@@ -28,6 +28,31 @@ async function load (page, files) {
   }
 }
 
+test('the shipyard keeps OGame’s quantity without appending an extension count', async t => {
+  const page = await localPage(t, `<!doctype html>
+    <div id="technologydetails_content"><div id="technologydetails" data-technology-id="202">
+      <div class="content">
+        <div class="information"><div class="build_amount">
+          <label for="build_amount">Quantità</label><input id="build_amount"><span id="native-maximum">(3)</span>
+        </div></div>
+        <div class="costs"><span class="metal tooltip" data-value="1000"></span></div>
+      </div>
+    </div></div>`, 'https://s282-it.ogame.gameforge.com/game/index.php?page=ingame&component=shipyard');
+  await load(page, ['src/utils/upgrade-planner.js', 'src/utils/dom-events.js', 'src/costs-helper.js']);
+  await page.evaluate(() => {
+    window.config = { features: { missingresources: true } };
+    window._getCurrentPlanetResources = () => ({
+      metal: { now: 3000, max: 5000, prod: 0 },
+      crystal: { now: 0, max: 5000, prod: 0 },
+      deuterium: { now: 0, max: 5000, prod: 0 }
+    });
+    window._addCostsHelperInterval();
+  });
+  assert.equal(await page.locator('.costs .metal.enhanced').count(), 1);
+  assert.equal(await page.locator('.build_amount label').textContent(), 'Quantità');
+  assert.equal(await page.locator('#native-maximum').textContent(), '(3)');
+});
+
 test('the sidebar counts down resources, the queue and population using live production', async t => {
   const page = await localPage(t, `<!doctype html><meta name="ogame-planet-id" content="2">
     <style>#menuTable {position:fixed;left:300px;top:80px;width:150px} .content {height:140px}</style>
