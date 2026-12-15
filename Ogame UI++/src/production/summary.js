@@ -16,6 +16,11 @@
       research: 'Ricerca',
       lfbuilding: 'Costruzione forma di vita',
       lfresearch: 'Ricerca forma di vita',
+      shipyard: 'Cantiere spaziale',
+      shipyardExtended: 'Cantiere aggiuntivo',
+      units: 'Unità rimanenti',
+      batchEnd: 'Fine lotto',
+      queueEnd: 'Fine coda',
       observed: 'Ultima lettura',
       finish: 'Fine prevista',
       level: 'Livello',
@@ -36,6 +41,11 @@
       research: 'Research',
       lfbuilding: 'Lifeform construction',
       lfresearch: 'Lifeform research',
+      shipyard: 'Shipyard',
+      shipyardExtended: 'Additional shipyard',
+      units: 'Units remaining',
+      batchEnd: 'Batch ends',
+      queueEnd: 'Queue ends',
       observed: 'Last seen',
       finish: 'Expected finish',
       level: 'Level',
@@ -56,6 +66,11 @@
       research: 'Recherche',
       lfbuilding: 'Construction de forme de vie',
       lfresearch: 'Recherche de forme de vie',
+      shipyard: 'Chantier spatial',
+      shipyardExtended: 'Chantier supplémentaire',
+      units: 'Unités restantes',
+      batchEnd: 'Fin du lot',
+      queueEnd: 'Fin de la file',
       observed: 'Dernier relevé',
       finish: 'Fin prévue',
       level: 'Niveau',
@@ -76,6 +91,11 @@
       research: 'Forschung',
       lfbuilding: 'Lebensformenbau',
       lfresearch: 'Lebensformenforschung',
+      shipyard: 'Raumschiffwerft',
+      shipyardExtended: 'Zusätzliche Werft',
+      units: 'Verbleibende Einheiten',
+      batchEnd: 'Auftragsende',
+      queueEnd: 'Warteschlangenende',
       observed: 'Zuletzt erfasst',
       finish: 'Voraussichtliches Ende',
       level: 'Stufe',
@@ -96,6 +116,11 @@
       research: 'Investigación',
       lfbuilding: 'Construcción de formas de vida',
       lfresearch: 'Investigación de formas de vida',
+      shipyard: 'Hangar',
+      shipyardExtended: 'Hangar adicional',
+      units: 'Unidades restantes',
+      batchEnd: 'Fin del lote',
+      queueEnd: 'Fin de la cola',
       observed: 'Última lectura',
       finish: 'Fin previsto',
       level: 'Nivel',
@@ -116,6 +141,11 @@
       research: 'Araştırma',
       lfbuilding: 'Yaşam formu inşaatı',
       lfresearch: 'Yaşam formu araştırması',
+      shipyard: 'Tersane',
+      shipyardExtended: 'Ek tersane',
+      units: 'Kalan birim',
+      batchEnd: 'Parti bitişi',
+      queueEnd: 'Kuyruk bitişi',
       observed: 'Son kontrol',
       finish: 'Tahmini bitiş',
       level: 'Seviye',
@@ -136,6 +166,11 @@
       research: 'Badania',
       lfbuilding: 'Budowa form życia',
       lfresearch: 'Badania form życia',
+      shipyard: 'Stocznia',
+      shipyardExtended: 'Dodatkowa stocznia',
+      units: 'Pozostałe jednostki',
+      batchEnd: 'Koniec partii',
+      queueEnd: 'Koniec kolejki',
       observed: 'Ostatni odczyt',
       finish: 'Przewidywane zakończenie',
       level: 'Poziom',
@@ -181,8 +216,13 @@
       .map(([, record]) => record);
   }
 
+  function activeUntil (record) {
+    return Number.isFinite(record.queueEndAt) && record.queueEndAt >= record.endAt ? record.queueEndAt : record.endAt;
+  }
+
   function render (container, records, locale, emptyMessage, { showStale = false } = {}) {
     const t = language(locale);
+    const formatQuantity = new Intl.NumberFormat(locale);
     const header = node('div', '', 'uipp-production-header');
     header.append(node('h2', t.title, 'uipp-production-heading'));
     container.replaceChildren(header);
@@ -205,18 +245,30 @@
       item.append(nextLabel);
       const heading = node('div', '', 'uipp-production-row');
       const type = t[record.type] || '';
-      heading.append(node('strong', record.name || type));
+      const name = node('strong', record.name || type);
+      heading.append(name);
       item.append(heading);
-      item.append(node('p', [record.name && type, record.level && t.level + ' ' + record.level, record.place]
-        .filter(Boolean).join(' · '), 'uipp-production-note'));
+      const ship = record.type === 'shipyard' || record.type === 'shipyardExtended';
+      const batch = [record.name && type, ship && record.quantity && t.units + ' ' +
+        formatQuantity.format(record.quantity), record.level && t.level + ' ' + record.level, record.place]
+        .filter(Boolean).join(' · ');
+      const details = node('p', batch, 'uipp-production-note');
+      item.append(details);
       if (record.endAt === null) {
         item.append(node('p', t.idle, 'uipp-production-time'));
         item.classList.add('uipp-production-quiet');
       } else {
-        item.append(node('p', t.finish + ' ' + dateLabel(record.endAt, locale), 'uipp-production-time'));
+        const until = activeUntil(record);
+        const label = ship ? (record.queueEndAt === record.endAt ? t.queueEnd : t.batchEnd) : t.finish;
+        const finishLabel = node('p', label + ' ' + dateLabel(record.endAt, locale), 'uipp-production-time');
+        item.append(finishLabel);
         const clock = node('span', '', 'uipp-production-clock');
         heading.append(clock);
-        countdowns.push({ endAt: record.endAt, clock, item, nextLabel });
+        const queueClock = until > record.endAt ? node('p', '', 'uipp-production-time') : null;
+        if (queueClock) item.append(queueClock);
+        const queueLabel = queueClock ? t.queueEnd + ' ' + dateLabel(until, locale) : '';
+        countdowns.push({ endAt: record.endAt, until, clock, item, nextLabel, queueClock, queueLabel,
+          finishLabel, type, name, details, place: record.place });
       }
       const observed = t.observed + ' ' + dateLabel(record.seenAt, locale);
       const note = node('p', observed, 'uipp-production-note');
@@ -234,14 +286,26 @@
         if (note.textContent !== text) note.textContent = text;
         note.classList.toggle('uipp-production-stale', stale);
       }
-      const running = countdowns.filter(entry => entry.endAt > now);
+      const nextEnd = entry => entry.endAt > now ? entry.endAt : entry.until;
+      const running = countdowns.filter(entry => entry.until > now).sort((a, b) => nextEnd(a) - nextEnd(b));
       const count = t.active + ' · ' + running.length;
       if (active.textContent !== count) active.textContent = count;
       const next = running[0];
       for (const entry of countdowns) {
-        const left = entry.endAt - now;
+        const batchEnded = entry.queueClock && entry.endAt <= now;
+        const left = (batchEnded ? entry.until : entry.endAt) - now;
         const text = left > 0 ? remaining(left, t) : t.expired;
         if (entry.clock.textContent !== text) entry.clock.textContent = text;
+        if (entry.queueClock) {
+          const queue = entry.queueLabel +
+            (entry.until > now && !batchEnded ? ' · ' + remaining(entry.until - now, t) : '');
+          if (entry.queueClock.textContent !== queue) entry.queueClock.textContent = queue;
+          entry.finishLabel.hidden = Boolean(batchEnded);
+          if (batchEnded && entry.name.textContent !== entry.type) {
+            entry.name.textContent = entry.type;
+            entry.details.textContent = entry.place || '';
+          }
+        }
         const hint = entry === next ? t.next : '';
         if (entry.nextLabel.textContent !== hint) entry.nextLabel.textContent = hint;
         entry.item.classList.toggle('uipp-production-next', entry === next);
@@ -252,5 +316,5 @@
     return tick;
   }
 
-  globalThis.uippProduction = { keyPrefix, language, fromStorage, render, dateLabel, staleAfter };
+  globalThis.uippProduction = { keyPrefix, language, fromStorage, render, dateLabel, staleAfter, activeUntil };
 })();

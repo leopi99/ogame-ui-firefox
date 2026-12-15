@@ -32,6 +32,7 @@
 
   function slotText (slot, now) {
     if (slot.status === 'busy') return t('SLOT_BUSY', { date: date(slot.seconds, now) });
+    if (slot.status === 'partial') return t('SHIP_SLOT_PARTIAL', { date: date(slot.seconds, now) });
     if (slot.status === 'idle') return t('SLOT_IDLE', { date: date((slot.seenAt - now) / 1000, now) });
     return t('SLOT_UNKNOWN');
   }
@@ -45,7 +46,7 @@
   function timingLines (estimate, slot, now) {
     const lines = [ready(estimate.ready, now), slotText(slot, now)];
     if (Number.isFinite(estimate.seconds)) {
-      lines.push(startText(estimate.seconds, slot.status !== 'unknown', now));
+      lines.push(startText(estimate.seconds, slot.status !== 'unknown' && slot.status !== 'partial', now));
     } else if (Number.isFinite(estimate.ready.seconds)) {
       lines.push(t('START_BLOCKED', { reason: blockers(estimate.atSlot) }));
     }
@@ -660,6 +661,74 @@
     return renderPath;
   }
 
+  function addEnergy (section, planets, getSlot) {
+    const block = element('details', undefined, { class: 'uipp-stats-details uipp-energy-plan' });
+    const select = element('select');
+    const output = element('div');
+    planets.forEach((planet, index) => option(select, index, planet.name));
+    select.selectedIndex = Math.max(0, planets.findIndex(planet => planet.isCurrent));
+    block.append(element('summary', t('ENERGY_RECOVERY')));
+    control(block, 'PLANET', select);
+    block.append(output);
+    section.append(block);
+
+    function update () {
+      output.replaceChildren();
+      const planet = planets[Number(select.value)];
+      const settings = window.uipp_resourceSettings?.forEstimate(planet);
+      if (!settings) {
+        output.append(element('p', window._translate('STATS_PRODUCTION_READ')));
+        return;
+      }
+      const balance = settings.energy.balance;
+      const sign = value => (value > 0 ? '+' : '') + quantity(value);
+      output.append(element('p', window._translate('STATS_ENERGY_BALANCE') + ' ' + sign(balance)));
+      if (balance >= 0) {
+        output.append(element('p', t(settings.factor < 100 && settings.factor !== null ? 'ENERGY_FACTOR_CHECK' : 'ENERGY_OK')));
+        return;
+      }
+      const options = window.uipp_energyPlanner.compare(planet, settings);
+      const { grid, body } = table(['UPGRADE', 'COST', 'TIMING', 'ENERGY', 'ENERGY_AFTER']);
+      const now = Date.now();
+      const balances = planner.snapshot(planet.resources, now, planet.isCurrent);
+      for (const action of options) {
+        const row = body.insertRow();
+        const name = action.id === 4 ? t('ENERGY_SOLAR') + ' ' + action.level :
+          t('ENERGY_SATELLITES') + ' × ' + quantity(action.count);
+        row.insertCell().textContent = name;
+        row.insertCell().textContent = (action.approximateCost ? '≈ ' : '') +
+          planner.resources.map(resource => quantity(action.costs[resource])).join(' / ');
+        const timing = row.insertCell();
+        const slot = getSlot(planet, action, now);
+        const estimate = planner.startEstimate(balances, action.costs, slot.seconds);
+        if (action.locked) timing.textContent = t('CHECK_REQUIREMENTS');
+        else {
+          for (const line of timingLines(estimate, slot, now)) timing.append(element('div', line));
+          if (action.duration === null) timing.append(element('div', t('ENERGY_DURATION_READ')));
+          else {
+            timing.append(element('div', '≈ ' + time(action.duration)));
+            if (Number.isFinite(estimate.seconds) && ['idle', 'busy'].includes(slot.status) && action.locked === false) {
+              timing.append(element('div', finish(estimate.seconds + action.duration, now)));
+            }
+          }
+        }
+        row.insertCell().textContent = t('ENERGY_RESULT', { gain: sign(action.energy), balance: sign(action.balance) });
+        row.insertCell().textContent = action.production ? planner.resources.map(resource => {
+          const value = action.production[resource];
+          return resourceName(resource) + ' ' + (value === null ? unknown : quantity(value));
+        }).join(' · ') : unknown;
+      }
+      if (options.length) showTable(output, grid, 'ENERGY_RECOVERY');
+      if (!options.some(action => action.id === 4)) output.append(element('p', t('ENERGY_SOLAR_READ')));
+      if (!options.some(action => action.id === 212)) output.append(element('p', t('ENERGY_SATELLITES_READ')));
+      output.append(element('p', t('ENERGY_ASSUMPTIONS')));
+    }
+
+    select.addEventListener('change', update);
+    block.addEventListener('toggle', () => { if (block.open) update(); });
+    return () => { if (block.open) update(); };
+  }
+
   function addDefense (section, planets) {
     const block = element('details', undefined, { class: 'uipp-defense-plan uipp-stats-details' });
     block.append(element('summary', t('DEFENSE')));
@@ -674,7 +743,11 @@
     control(controls, 'DEFENSE_ROLE', role);
     const quantityField = control(controls, 'DEFENSE_AMOUNT', batch);
     const output = element('div');
-    block.append(controls, output, element('p', t('DEFENSE_NOTE')));
+    const inventory = element('details', undefined, { class: 'uipp-stats-details' });
+    inventory.append(element('summary', t('DEFENSE_INVENTORY')));
+    const inventoryData = element('div');
+    inventory.append(inventoryData);
+    block.append(controls, inventory, output, element('p', t('DEFENSE_NOTE')));
     section.append(block);
 
     function choosePriority () {
@@ -691,6 +764,26 @@
       const planet = planets[Number(planetSelect.value)];
       const now = Date.now();
       const stamp = planner.number(planet.planningDefenseAt);
+      inventoryData.replaceChildren(element('p', stamp > 0 ?
+        t('DEFENSE_SEEN', { date: date((stamp - now) / 1000, now) }) : t('DEFENSE_READ')));
+      const bonuses = window.config.lifeformDefense;
+      inventoryData.append(element('p', Number.isFinite(bonuses?.seenAt) ?
+        t('DEFENSE_BONUS_SEEN', { date: date((bonuses.seenAt - now) / 1000, now) }) : t('DEFENSE_BONUS_READ')));
+      const { grid: counts, body: inventoryRows } = table(['UPGRADE', 'DEFENSE_OWNED', 'DEFENSE_HULL', 'DEFENSE_SHIELD_BONUS', 'DEFENSE_ATTACK']);
+      for (const [id, record] of Object.entries(planet.planningDefense || {})) {
+        if (!record?.name && record?.count == null) continue;
+        const row = inventoryRows.insertRow();
+        row.append(element('th', record.name || t('DEFENSE_UNIT_' + id), { scope: 'row' }));
+        row.insertCell().textContent = record.count == null ? unknown : quantity(record.count);
+        const bonus = bonuses?.units?.[id];
+        for (const key of ['hull', 'shield', 'attack']) {
+          const value = bonus?.[key];
+          row.insertCell().textContent = Number.isFinite(value) ?
+            (value / 100).toLocaleString(window._getUippLanguage(), { style: 'percent', maximumFractionDigits: 3, signDisplay: 'exceptZero' }) :
+            unknown;
+        }
+      }
+      if (inventoryRows.rows.length) showTable(inventoryData, counts, 'DEFENSE_INVENTORY');
       output.replaceChildren(element('p', t('DEFENSE_HELP_' + role.value)));
       output.append(element('p', stamp > 0 ? t('DEFENSE_SEEN', { date: date((stamp - now) / 1000, now) }) : t('DEFENSE_READ')));
       quantityField.hidden = role.value === 'SHIELD';
@@ -749,6 +842,7 @@
 
     let timings = planner.queueTimings();
     const getSlot = (planet, plan, now) => planner.queueSlot(timings, plan.id, planet.id, now);
+    const updateEnergy = addEnergy(section, planets, getSlot);
     const updateGoal = addGoalPath(section, planets, getSlot);
     addDefense(section, planets);
     const comparison = element('details', undefined, { class: 'uipp-stats-details' });
@@ -767,6 +861,7 @@
     updateOpenPlanner = () => {
       if (!section.isConnected) return;
       timings = planner.queueTimings();
+      updateEnergy();
       updateGoal();
       updateComparison();
       updateRoutes?.();

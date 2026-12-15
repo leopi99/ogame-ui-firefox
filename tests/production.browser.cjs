@@ -201,6 +201,32 @@ test('queue observations, popup updates and a scoped reset work across tabs', { 
     return [first, after.blockers[0].reason, old, fresh];
   });
   assert.deepEqual(output, [100, 'PRODUCTION', 'unknown', 'idle']);
+  const shipEnd = Date.now() + 3900000;
+  const queueEnd = shipEnd + 120000;
+  const ships = await setup(metas + '<body><div id="productionboxshipyardcomponent"><div class="content">' +
+    '<div class="productionName">Cargo leggero</div><span class="shipSumCount">1.234</span>' +
+    '<time class="countdown" data-end="' + shipEnd + '"></time>' +
+    '<table class="queue"><tr><td><span class="queuePic"></span><time data-end="' + queueEnd + '"></time></td></tr></table>' +
+    '</div></div></body>');
+  await add(ships, 'src/production/summary.js', 'src/production/page.js');
+  const shipKey = 'production:s282-it.ogame.gameforge.com:1:shipyard:2';
+  await waitFor(() => values[shipKey]?.endAt === shipEnd, 'current shipyard batch');
+  assert.equal(values[shipKey].quantity, 1234);
+  assert.equal(values[shipKey].queueEndAt, queueEnd);
+  await popup.locator('#universe').selectOption({ value: 's282-it.ogame.gameforge.com:1' });
+  const item = popup.locator('.uipp-production-item').filter({ hasText: 'Cargo leggero' });
+  await item.getByText('Cargo leggero', { exact: true }).waitFor();
+  assert.match(await item.innerText(), /Unità rimanenti 1\.?234[\s\S]*Fine lotto[\s\S]*Fine coda/);
+  await ships.locator('.queue time').evaluate(timer => timer.remove());
+  await waitFor(() => values[shipKey]?.queueEndAt === null, 'queue with only a known batch timer');
+  await ships.waitForFunction(() => JSON.parse(document.documentElement.dataset.uippQueueTimings)['shipyard:2']?.partial);
+  const overview = await setup(metas + '<body><div class="productionDetails"><span class="productionName">Laser</span>' +
+    '<span class="productionLevel">25</span><time class="ship_2nd3" data-end="' + shipEnd + '"></time></div></body>');
+  await add(overview, 'src/production/summary.js', 'src/production/page.js');
+  const extended = 'production:s282-it.ogame.gameforge.com:1:shipyardExtended:3';
+  await waitFor(() => values[extended]?.endAt === shipEnd, 'additional shipyard on another planet');
+  assert.equal(values[extended].quantity, 25);
+  assert.equal(values[extended].queueEndAt, null);
   assert.deepEqual(errors, []);
   assert.deepEqual(network, []);
 });

@@ -56,6 +56,7 @@
     const factor = rawFactor ? Number(rawFactor[1].replace(',', '.')) : null;
     const rows = [];
     const mines = {};
+    const energySources = {};
     for (const row of table.rows) {
       if (row === totals) break;
       const label = row.querySelector('td.label')?.textContent.trim();
@@ -66,13 +67,19 @@
         [key, contribution(cell(row, key) || (base ? row.cells[index + 1] : null), decimal)]));
       if (Object.values(values).some(value => value === null)) continue;
       rows.push({ label, values });
+      if (id === '4' || id === '212') {
+        const quantity = integer(label.match(/\([^()\d]*([\d.,\s]+)\)\s*$/)?.[1]);
+        const operation = row.querySelector('select');
+        const selected = operation?.querySelector('option[selected]');
+        energySources[id] = { quantity, output: values.energy, operation: integer(selected?.value ?? operation?.value) };
+      }
       if (mineIds[id]) {
         const resource = mineIds[id];
         const level = integer(label.match(/\([^()\d]*(\d+)\)\s*$/)?.[1]);
         mines[resource] = { level, hourly: values[resource], energy: values.energy };
       }
     }
-    return { seenAt, hourly, energy, factor: factor !== null && factor <= 100 ? factor : null, rows, mines };
+    return { seenAt, hourly, energy, factor: factor !== null && factor <= 100 ? factor : null, rows, mines, energySources };
   }
 
   function capture () {
@@ -89,6 +96,8 @@
       const level = settings.mines[resource]?.level;
       if (Number.isInteger(level)) levels[id] = level;
     }
+    const solarLevel = settings.energySources[4]?.quantity;
+    if (Number.isSafeInteger(solarLevel)) levels[4] = solarLevel;
     window._saveConfig();
     return true;
   }

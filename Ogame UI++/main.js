@@ -71,6 +71,7 @@
     window._setConfigMyPlanets();
     window._parseResearchTab();
     if (window.uipp_resourceSettings.capture()) window._getCurrentPlanetResources();
+    window.uipp_captureDefenseBonuses();
 
     window.config.features ||= {};
     for (var featureKey in defaultFeatures) {

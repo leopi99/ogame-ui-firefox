@@ -181,6 +181,7 @@
     } else if (planetId) {
       const family = Math.floor(technologyId / 100);
       if (technologyId > 0 && technologyId < 100) key = 'building:' + planetId;
+      if (technologyId === 212) key = 'shipyard:' + planetId;
       if ([111, 121, 131, 141].includes(family)) key = 'lfbuilding:' + planetId;
       if ([112, 122, 132, 142].includes(family)) key = 'lfresearch:' + planetId;
     }
@@ -189,7 +190,7 @@
       return { seconds: 0, status: 'idle', seenAt: record.seenAt };
     }
     if (Number.isFinite(record?.endAt) && record.endAt > at) {
-      return { seconds: (record.endAt - at) / 1000, status: 'busy', seenAt: record.seenAt };
+      return { seconds: (record.endAt - at) / 1000, status: record.partial ? 'partial' : 'busy', seenAt: record.seenAt };
     }
     // An elapsed estimate does not confirm that the slot is now free.
     return { seconds: 0, status: 'unknown' };
@@ -376,12 +377,12 @@
     for (const technology of document.querySelectorAll('.technology[data-technology], #producers li[data-technology]')) {
       const id = Number(technology.dataset.technology);
       const level = number(technology.querySelector('.level')?.dataset.value);
-      if (defenseUnits.some(unit => unit.id === id) && technology.getClientRects().length) {
+      if (((id >= 401 && id <= 408) || id === 502 || id === 503) && technology.getClientRects().length) {
         const status = technology.dataset.status;
         const amount = technology.querySelector('.level, .amount');
         const displayed = amount?.textContent.trim().replace(/[\s.,'’]/g, '');
-        const count = Number.isSafeInteger(level) ? level : number(amount?.dataset.value ??
-          (/^\d+$/.test(displayed) ? displayed : null));
+        const count = Number.isSafeInteger(level) ? level : number(amount?.dataset.value) ??
+          (/^\d+$/.test(displayed) ? number(displayed) : null);
         observedDefense[id] = {
           ...planet.planningDefense?.[id],
           count: Number.isSafeInteger(count) && count >= 0 ? count : null,
@@ -425,6 +426,24 @@
     if (!detail) return;
     const id = Number(detail.dataset.technologyId);
     const planet = window.config.my.planets[planetKey()];
+    if (planet && id === 212) {
+      const count = number(detail.querySelector('input#build_amount, .build_amount input, input#number')?.value);
+      if (count !== null && count !== 1) return;
+      const energy = detail.querySelector('.production_info .time .undermark, #ago_items_production > span');
+      const output = number(energy?.dataset.value) ??
+        number(energy?.textContent.replace(/[()+\s.,'’]/g, ''));
+      const technology = document.querySelector('.technology[data-technology="212"]');
+      const record = {
+        output: output > 0 ? output : null, costs,
+        duration: duration(detail.querySelector('.build_duration time')?.dateTime),
+        locked: technology?.dataset.status === 'off' || technology?.classList.contains('off') || false
+      };
+      if (JSON.stringify(planet.planningSatellite) !== JSON.stringify(record)) {
+        planet.planningSatellite = record;
+        window._saveConfig();
+      }
+      return;
+    }
     if (planet && defenseUnits.some(unit => unit.id === id)) {
       const count = number(detail.querySelector('input#build_amount, .build_amount input')?.value);
       if (count !== null && count !== 1) return;

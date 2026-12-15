@@ -19,7 +19,7 @@
   async function save (scope, seenAt, universe, records) {
     const resetKey = resetPrefix + scope;
     const entries = Object.entries(records).filter(([queue, record]) =>
-      /^(?:research:global|(?:building|lfbuilding|lfresearch):\d+)$/.test(queue) &&
+      /^(?:research:global|(?:building|lfbuilding|lfresearch|shipyard|shipyardExtended):\d+)$/.test(queue) &&
       (record?.endAt === null || Number.isFinite(record?.endAt))
     ).map(([queue, record]) => [keyPrefix + scope + ':' + queue, record]);
     const stored = await storage.local.get([resetKey, ...entries.map(([key]) => key)]);

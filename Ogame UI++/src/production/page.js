@@ -10,9 +10,14 @@
     lfbuilding: ['productionboxlfbuildingcomponent', 'lfbuildingCountdown'],
     lfresearch: ['productionboxlfresearchcomponent', 'lfresearchCountdown']
   };
+  const shipBoxes = {
+    shipyard: ['productionboxshipyardcomponent', 'productionboxdefensecomponent'],
+    shipyardExtended: ['productionboxextendedshipyardcomponent', 'productionboxextendeddefensecomponent']
+  };
+  const shipCounts = '.shipSumCount, .productionLevel, .first .amount';
   const sources = [...Object.values(boxes).flat().map(id => '#' + id),
-    '.productionDetails', '.technology[data-technology]'].join(', ');
-  const legacyTimers = Object.values(boxes).map(([, id]) => '#' + id).join(', ');
+    ...Object.values(shipBoxes).flat().map(id => '#' + id), '.productionDetails', '.technology[data-technology]'].join(', ');
+  const legacyTimers = [...Object.values(boxes).map(([, id]) => '#' + id), '#restTimeship2', shipCounts].join(', ');
   const technologySelector = '.technology[data-status="active"][data-technology]';
   const observations = new Map();
   const textTimers = new WeakMap();
@@ -98,6 +103,25 @@
     return numericId(displayed?.getAttribute('data-value')) || clean(displayed?.textContent).match(/\b\d+\b/)?.[0] || '';
   }
 
+  function shipyardObservation (root, timer, now, place, detailed) {
+    const endAt = timeEnd(timer, now);
+    if (endAt === null) return null;
+    const amount = root.querySelector(shipCounts);
+    const digits = clean(amount?.getAttribute('data-value') || amount?.textContent)
+      .match(/\d{1,3}(?:[.,\s'’]\d{3})+|\d+/)?.[0].replace(/\D/g, '');
+    const quantity = Number(digits);
+    const queued = [...root.querySelectorAll('.queue :is(.queuePic, img)')];
+    const queueTimers = [...root.querySelectorAll('.queue time[data-end]')];
+    const lastTimer = queued.length ? queued.at(-1).closest('td, li')?.querySelector('time[data-end]') : queueTimers.at(-1);
+    const lastEndAt = timeEnd(lastTimer, now);
+    const queueEndAt = lastEndAt >= endAt ? lastEndAt : detailed && !queued.length && !queueTimers.length ? endAt : null;
+    const link = root.querySelector('.first .queuePic')?.closest('a');
+    return {
+      endAt, queueEndAt, place, quantity: Number.isSafeInteger(quantity) && quantity > 0 ? quantity : null,
+      name: productionName(root) || clean(link?.querySelector('img')?.alt)
+    };
+  }
+
   function readQueues (now, planetId, places) {
     const records = new Map();
     const currentPlace = places.get(planetId) || clean(meta('ogame-planet-name'));
@@ -113,6 +137,8 @@
         entry.name ||= record.name;
         entry.place ||= record.place;
         entry.level ||= record.level || '';
+        entry.quantity ??= record.quantity;
+        entry.queueEndAt ??= record.queueEndAt;
       }
     };
 
@@ -133,16 +159,37 @@
       }
     }
 
+    for (const [type, boxIds] of Object.entries(shipBoxes)) {
+      for (const boxId of boxIds) {
+        const root = document.getElementById(boxId);
+        if (!visible(root)) continue;
+        const timer = [...root.querySelectorAll('time.countdown, time[data-end], #restTimeship2')]
+          .find(node => visible(node) && !node.closest('.queue'));
+        const record = shipyardObservation(root, timer, now, currentPlace, true);
+        if (record) add(type, planetId, record);
+        else if (!hasVisible(root, 'time, .countdown, .queuePic, .og-loading, .loading, #restTimeship2') &&
+            hasVisible(root, '.content, .idle, .empty')) {
+          add(type, planetId, { endAt: null, name: '', place: currentPlace });
+        }
+      }
+    }
+
     // On the native Production Overview, timer classes carry the planet ID.
     for (const timer of document.querySelectorAll('.productionDetails time[data-end]')) {
       if (!visible(timer)) continue;
-      const kind = [...timer.classList].map(name => /^(lfbuilding|lfresearch|building)(\d+)$/.exec(name)).find(Boolean);
-      const type = kind?.[1] || (timer.closest('.research') ? 'research' : null);
+      const kind = [...timer.classList].map(name => /^(lfbuilding|lfresearch|building|ship_2nd|ship)(\d+)$/.exec(name)).find(Boolean);
+      const type = ({ ship: 'shipyard', ship_2nd: 'shipyardExtended' })[kind?.[1]] ||
+        kind?.[1] || (timer.closest('.research') ? 'research' : null);
       if (!type) continue;
       const id = kind?.[2];
+      const detail = timer.closest('.productionDetails');
+      if (type === 'shipyard' || type === 'shipyardExtended') {
+        const record = shipyardObservation(detail, timer, now, places.get(id) || (id === planetId ? currentPlace : ''), false);
+        if (record) add(type, id, record);
+        continue;
+      }
       const endAt = timeEnd(timer, now);
       if (endAt !== null) {
-        const detail = timer.closest('.productionDetails');
         add(type, id, { endAt, name: productionName(detail), place: places.get(id) || '', level: productionLevel(detail) });
       }
     }
@@ -180,7 +227,10 @@
           if (expiry <= now) continue;
           expiresAt = Math.min(expiresAt, expiry);
         }
-        timings[key.slice(prefix.length)] = { endAt: record.endAt, seenAt: record.seenAt };
+        const queue = key.slice(prefix.length);
+        const ship = queue.startsWith('shipyard');
+        timings[queue] = { endAt: ship ? record.queueEndAt ?? record.endAt : record.endAt, seenAt: record.seenAt };
+        if (ship && record.endAt !== null && !Number.isFinite(record.queueEndAt)) timings[queue].partial = true;
       }
     }
     if (Number.isFinite(expiresAt)) {
@@ -296,7 +346,7 @@
         childList: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ['data-end', 'data-status']
+        attributeFilter: ['data-end', 'data-status', 'data-value']
       });
       watching = true;
       queueTimingsPending = true;

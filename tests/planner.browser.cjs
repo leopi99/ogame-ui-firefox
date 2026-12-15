@@ -271,18 +271,23 @@ test('native Resource Settings feed production statistics and estimates only whi
           ${amounts('7.200', '0', '0', '376')}<td><select><option value="100">100%</option></select></td></tr>
         <tr class="1004"><td class="label">Collezionista</td><td></td>
           ${amounts('1.800', '90', '0', '100')}<td></td></tr>
+        <tr class="4"><td class="label">Centrale solare (Livello 12)</td><td></td>
+          ${amounts('0', '0', '0', '300')}<td><select><option value="100" selected>100%</option></select></td></tr>
+        <tr class="212"><td class="label">Satellite Solare (Numero: 7)</td><td></td>
+          ${amounts('0', '0', '0', '175')}<td></td></tr>
         <tr class="summary summaryHourly"><td class="label" colspan="2">Totale per ora</td>
           <td data-resourceidx="metal"><span data-tooltip-title="2.009.600,125">2M</span></td>
           <td data-resourceidx="crystal"><span data-tooltip-title="4.000,75">4.000</span></td>
           <td data-resourceidx="deuterium"><span>−50</span></td>
-          <td data-resourceidx="energy"><span>−180/1.200</span></td><td></td></tr>
+          <td data-resourceidx="energy"><span>−180/475</span></td><td></td></tr>
       </table>
     </div></div></div>`, 'https://s282-it.ogame.gameforge.com/game/index.php?page=ingame&component=resourcesettings');
   await load(page, ['src/utils/i18n.js', 'src/utils/persistent-config.js', 'src/utils/on-menu-click.js',
     'src/utils/get-resources-worth.js', 'src/utils/get-current-planet-coordinates.js',
     'src/utils/resource-settings.js', 'src/utils/get-current-planet-resources.js',
     'src/utils/formulas.js', 'src/utils/upgrade-planner.js', 'src/utils/rentability-time.js',
-    'src/utils/formatter-time.js', 'src/utils/stats-model.js', 'src/tab-stats.js']);
+    'src/utils/formatter-time.js', 'src/utils/stats-model.js', 'src/utils/energy-planner.js',
+    'src/upgrade-planner-view.js', 'src/tab-stats.js']);
   const result = await page.evaluate(() => {
     const planet = { name: 'Terra', coords: [1, 2, 3] };
     window.config = {
@@ -305,20 +310,32 @@ test('native Resource Settings feed production statistics and estimates only whi
     const changed = getMetal({ ...planet, resources: { ...rates, energy: 15 } });
     const expired = window.uipp_resourceSettings.forEstimate(planet, rates, planet.productionSettings.seenAt + 86400001);
     window._addTabStats();
-    return { captured, rates, mine, changed, expired,
+    document.body.append(window.uipp_upgradePlannerView.render([planet]));
+    const energyOptions = window.uipp_energyPlanner.compare(planet, planet.productionSettings);
+    return { captured, rates, mine, changed, expired, energyOptions,
       saved: window._getConfig().my.planets['[1:2:3]'].productionSettings };
   });
   assert.equal(result.captured, true);
   assert.equal(result.rates.metal.prod, 2009600.125 / 3600);
   assert.equal(result.rates.deuterium.prod, -50 / 3600);
   assert.equal(result.rates.metal.level, 12);
-  assert.deepEqual(result.saved.energy, { balance: -180, generated: 1200 });
+  assert.deepEqual(result.saved.energy, { balance: -180, generated: 475 });
   assert.equal(result.saved.factor, 72.5);
   assert.equal(result.mine.energyBalance, -180);
   assert.equal(result.mine.energy, 73);
   assert.ok(Math.abs(result.mine.gain - 2 * (1.1 * 13 / 12 - 1)) < 0.00001);
   assert.equal(result.changed.measuredMine, false);
   assert.equal(result.expired, null);
+  const [solar, satellites] = result.energyOptions;
+  assert.equal(solar.energy, 57);
+  assert.equal(solar.balance, -123);
+  assert.equal(satellites.count, 8);
+  assert.equal(satellites.balance, 20);
+  assert.deepEqual(satellites.costs, { metal: 0, crystal: 16000, deuterium: 4000 });
+  assert.ok(satellites.production.metal > solar.production.metal);
+  assert.equal(satellites.production.crystal, null, 'A mine rate that was not read remains unknown.');
+  await page.getByText('Recupero dell’energia', { exact: true }).click();
+  await page.getByRole('row', { name: /Satelliti solari × 8/ }).waitFor();
 
   await page.locator('#menuTable .stats a').click();
   await page.locator('#uipp-stats-planets-tab').click();
@@ -326,9 +343,42 @@ test('native Resource Settings feed production statistics and estimates only whi
   const details = page.locator('.uipp-production-details');
   await details.locator('summary').filter({ hasText: 'Terra [1:2:3]' }).click();
   assert.deepEqual((await details.locator('dd').allTextContents()).map(text => text.replace(/\s/g, '')),
-    ['72,5%', '1200', '1380', '-180']);
+    ['72,5%', '475', '655', '-180']);
   const mine = details.getByRole('row', { name: /Miniera di Metallo/ });
   assert.equal(await mine.getByRole('cell', { name: '-376' }).count(), 1);
+});
+
+test('defence inventory joins planet quantities to observed global lifeform bonuses', async t => {
+  const page = await localPage(t, `<!doctype html><meta name="ogame-planet-id" content="2">
+    <bonus-item-content-holder>
+      <div data-toggable="subcategoryDefenses401">
+        <bonus-item>+2,5%</bonus-item><bonus-item>–</bonus-item><bonus-item>+4%</bonus-item>
+      </div>
+    </bonus-item-content-holder>
+    <ul><li class="technology" data-technology="401" data-status="on" aria-label="Lanciamissili"><span class="level">12</span></li>
+      <li class="technology" data-technology="403" data-status="on" aria-label="Laser pesante"><span class="level">3</span></li></ul>`,
+  'https://s282-it.ogame.gameforge.com/game/index.php?page=ingame&component=lfbonuses');
+  await load(page, ['src/utils/i18n.js', 'src/utils/formatter-time.js', 'src/utils/get-resources-worth.js',
+    'src/utils/upgrade-planner.js', 'src/utils/defense-bonuses.js', 'src/upgrade-planner-view.js']);
+  const counts = await page.evaluate(() => {
+    const resources = Object.fromEntries(['metal', 'crystal', 'deuterium'].map(key =>
+      [key, { now: 0, max: 10000, prod: 0 }]));
+    const planet = { name: 'Terra', coords: [1, 2, 3], resources };
+    window.config = { language: 'it', tradeRate: [3, 2, 1], my: { planets: { '[1:2:3]': planet } }, inprog: {} };
+    window._saveConfig = () => {};
+    window._getCurrentPlanetCoordinates = () => [1, 2, 3];
+    window.uipp_captureDefenseBonuses();
+    window.uipp_upgradePlanner.readLevels();
+    document.body.append(window.uipp_upgradePlannerView.render([planet]));
+    return window.config.lifeformDefense.units;
+  });
+  assert.deepEqual(counts[401], { hull: 2.5, shield: 0, attack: 4 });
+  await page.getByText('Pianifica la difesa del pianeta', { exact: true }).click();
+  await page.getByText('Inventario e bonus delle difese', { exact: true }).click();
+  const inventory = page.getByRole('region', { name: /Inventario e bonus/ });
+  assert.deepEqual((await inventory.getByRole('row', { name: /Lanciamissili/ }).locator('td').allTextContents())
+    .map(text => text.replace(/\s/g, '')), ['12', '+2,5%', '0%', '+4%']);
+  assert.deepEqual(await inventory.getByRole('row', { name: /Laser pesante/ }).locator('td').allTextContents(), ['3', '—', '—', '—']);
 });
 
 test('Statistics history labels both charts and shares the same legend colors on narrow screens', async t => {

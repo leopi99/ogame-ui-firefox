@@ -2,7 +2,7 @@
   'use strict';
 
   const { i18n, storage } = globalThis.browser ?? globalThis.chrome;
-  const { keyPrefix, language, fromStorage, render, dateLabel, staleAfter } = globalThis.uippProduction;
+  const { keyPrefix, language, fromStorage, render, dateLabel, staleAfter, activeUntil } = globalThis.uippProduction;
   const panel = document.querySelector('#production');
   const picker = document.querySelector('#universe-picker');
   const select = document.querySelector('#universe');
@@ -55,7 +55,7 @@
     update = () => {
       const now = Date.now();
       const records = scopes.get(select.value) || [];
-      const active = records.filter(record => Number.isFinite(record.endAt) && record.endAt > now);
+      const active = records.filter(record => activeUntil(record) > now);
       const latest = choices.find(choice => choice.scope === select.value)?.latest;
       if (latest) {
         const stale = now - latest.seenAt >= staleAfter;
