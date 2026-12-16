@@ -899,11 +899,22 @@
       refresh[key]?.();
     }
     for (const [key, { button }] of views) button.addEventListener('click', () => show(key));
-    select.addEventListener('change', () => {
+    function updatePlanet () {
       goal.updatePlanet();
       routes.updateGoals();
       updateDefense();
       if (active === 'PRODUCTION' || active === 'ENERGY') refresh[active]();
+    }
+    select.addEventListener('change', updatePlanet);
+    section.addEventListener('uipp-show-energy', event => {
+      const index = planets.findIndex(planet => planet.coords.join(':') === event.detail);
+      if (index < 0) return;
+      if (select.selectedIndex !== index) {
+        select.selectedIndex = index;
+        updatePlanet();
+      }
+      show('ENERGY');
+      views.get('ENERGY').button.focus();
     });
     show('GOAL');
 

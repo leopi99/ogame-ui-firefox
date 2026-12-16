@@ -1,9 +1,12 @@
 (() => {
   'use strict';
   window._addTabStats = function _addTabStats () {
+    let refreshOverviewQueues;
+    document.addEventListener('uipp-queue-timings', () => refreshOverviewQueues?.());
     var $statsEntry = $('<li class="stats enhanced"><span class="menu_icon"><div class="menuImage empire"></div></span><a class="menubutton" href="#" accesskey="" target="_self"><span class="textlabel enhancement" data-uipp-menu-label="MENU_STATS">' + window._translate('MENU_STATS') + '</span></a></li>');
     $('#menuTable').append($statsEntry);
     $statsEntry.click(function () {
+      refreshOverviewQueues = null;
       var $wrapper = window._onMenuClick('stats');
       if (!$wrapper) return;
 
@@ -36,9 +39,11 @@
       var hasHistory = features.charts && window.config.players[playerId] &&
         window._getPlayerScoreTrend(playerId, 'g', 2).hasEnoughHistory;
       var views = createDashboard($wrapper, features, hasHistory);
-      views.overview.append($('<section class="uipp-production-status" data-uipp-production></section>')
-        .attr('lang', window._getUippLanguage()));
-      if (features.nextbuilds) views.planner.append(window.uipp_upgradePlannerView.render(myPlanets));
+      const $queues = $('<section class="uipp-production-status" data-uipp-production tabindex="-1">')
+        .attr('lang', window._getUippLanguage());
+      views.overview.append($queues);
+      const plannerView = features.nextbuilds ? window.uipp_upgradePlannerView.render(myPlanets) : null;
+      if (plannerView) views.planner.append(plannerView);
 
       var planetStatsHtml = '';
       var rentabilityTimes = [];
@@ -65,7 +70,7 @@
           // A malformed saved link leaves the planet name visible.
         }
         planetStatsHtml += [
-          '<tr>',
+          '<tr tabindex="-1" id="' + window._escapeUippHtml(planetResourceRowId(planet.coords)) + '">',
           '<th scope="row" class="uipp-stats-planet-name">',
           '<a href="' + window._escapeUippHtml(href) + '">',
           '<span class="uipp-stats-planet-name">' + window._escapeUippHtml(planet.name) + '</span><br>',
@@ -212,7 +217,9 @@
       }
 
       if (features.stats) {
-        views.overview.prepend(resourceSummary(globalStats));
+        const overview = planetOverview(rows, $queues[0], plannerView);
+        refreshOverviewQueues = overview.updateQueues;
+        views.overview.prepend(resourceSummary(globalStats), overview.section);
         var columns = ['PLAN_PLANET', 'UNIT_METAL', 'UNIT_CRYSTAL', 'UNIT_DEUTERIUM'];
         var $table = $('<table class="uipp-table uipp-planet-stats"><thead><tr></tr></thead><tbody></tbody></table>');
         columns.forEach(function (key) {
@@ -528,6 +535,7 @@
       }
 
       window._insertHtml($wrapper);
+      refreshOverviewQueues?.();
     });
 
     const resources = ['metal', 'crystal', 'deuterium'];
@@ -589,6 +597,117 @@
 
     function resourceLabel (resource) {
       return window._translate('UNIT_' + resource.toUpperCase());
+    }
+
+    function planetResourceRowId (coords) {
+      return 'uipp-stats-resources-' + coords.join('-');
+    }
+
+    function planetOverview (rows, queuePanel, plannerView) {
+      const t = window._translate;
+      const locale = window._getUippLanguage();
+      const number = new Intl.NumberFormat(locale, { signDisplay: 'exceptZero', maximumFractionDigits: 1 });
+      const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+      const columns = ['PLAN_PLANET', 'STATS_OVERVIEW_QUEUE', 'UNIT_ENERGY', 'STATS_OVERVIEW_STORAGE'];
+      const labels = columns.map(key => t(key));
+      const $section = $('<section class="uipp-stats-card uipp-planet-overview">')
+        .append($('<h3>').text(t('STATS_OVERVIEW_PLANETS')));
+      const $header = $('<tr>').append(labels.map(text => $('<th scope="col">').text(text)));
+      const $body = $('<tbody>');
+      const queueKinds = ['building', 'lfbuilding', 'lfresearch', 'shipyard', 'shipyardExtended'];
+      const queueCells = [];
+      const currentCoords = window._getCurrentPlanetCoordinates?.().join(':');
+      const currentPlanetId = document.querySelector('meta[name=ogame-planet-type][content=moon]') ?
+        null : document.querySelector('meta[name=ogame-planet-id]')?.content;
+      const entries = new Map(rows.map(row => [row.planet.coords.join(':'), row]));
+      $('#planetList a.planetlink').each(function () {
+        const coords = $(this).find('.planet-koords').text().trim().match(/^\[(\d+):(\d+):(\d+)\]$/)?.slice(1).map(Number);
+        if (!coords) return;
+        const key = coords.join(':');
+        if (!entries.has(key)) entries.set(key, { planet: {
+          coords, href: this.href, name: $(this).find('.planet-name').text().trim()
+        } });
+      });
+
+      function cell (row, column, action, accessibleName) {
+        const $cell = $('<td>').append($('<span aria-hidden="true" class="uipp-stats-mobile-label">').text(labels[column]));
+        const $value = $('<span>');
+        if (action) {
+          $cell.append($('<button type="button" class="uipp-overview-action">').on('click', action).append(
+            $('<span class="uipp-stats-visually-hidden">').text(labels[column] + ' · ' + accessibleName + ' · '), $value));
+        } else {
+          $cell.append($value);
+        }
+        row.append($cell);
+        return $value;
+      }
+
+      for (const { planet, current } of entries.values()) {
+        const coords = '[' + planet.coords.join(':') + ']';
+        const name = planet.name ? planet.name + ' ' + coords : coords;
+        const $row = $('<tr>').append($('<th scope="row">').text(name));
+        const planetId = planet.href?.match(/[?&]cp=(\d+)(?:[&#]|$)/)?.[1] ||
+          (currentCoords === planet.coords.join(':') ? currentPlanetId : null);
+        const $queue = cell($row, 1, () => queuePanel.focus(), name);
+        queueCells.push({ planetId, $queue });
+        const energy = planet.resources?.energy;
+        const $energy = cell($row, 2, planet.resources && plannerView ? () => {
+          document.getElementById('uipp-stats-planner-tab')?.click();
+          plannerView.dispatchEvent(new CustomEvent('uipp-show-energy', { detail: planet.coords.join(':') }));
+        } : null, name);
+        $energy.text(Number.isFinite(energy) ? t(energy < 0 ? 'STATS_OVERVIEW_ENERGY_LOW' : 'STATS_OVERVIEW_ENERGY_OK') +
+          ' · ' + number.format(energy) : t('STATS_OVERVIEW_UNKNOWN')).attr('data-warning', String(energy < 0));
+
+        const closest = resources.reduce((best, resource) => {
+          const max = planet.resources?.[resource]?.max;
+          const amount = current?.[resource];
+          if (!Number.isFinite(max) || max <= 0 || !Number.isFinite(amount)) return best;
+          const fill = Math.max(0, amount / max);
+          return !best || fill > best.fill ? { resource, fill } : best;
+        }, null);
+        const $storage = cell($row, 3, closest ? () => {
+          document.getElementById('uipp-stats-planets-tab')?.click();
+          document.getElementById(planetResourceRowId(planet.coords))?.focus();
+        } : null, name);
+        if (closest) {
+          const { fill, resource } = closest;
+          const status = fill >= 1 ? 'STATS_OVERVIEW_STORAGE_FULL' : 'STATS_OVERVIEW_STORAGE_NEAR';
+          const label = resourceLabel(resource) + ' · ' + percent.format(fill);
+          $storage.text(fill >= 0.9 ? t(status) + ' · ' + label : label).attr('data-warning', String(fill >= 0.9));
+        } else {
+          $storage.text(t('STATS_OVERVIEW_UNKNOWN'));
+        }
+        $body.append($row);
+      }
+
+      if (entries.size) {
+        $section.append($('<div class="uipp-stats-scroll">').append(
+          $('<table class="uipp-table uipp-planet-stats">').append($('<thead>').append($header), $body)));
+      } else {
+        $section.append($('<p class="uipp-stats-help">').text(t('PLAN_NO_DATA')));
+      }
+
+      let timer;
+      function updateQueues () {
+        clearTimeout(timer);
+        if (!$section[0].isConnected) return;
+        const timings = window.uipp_upgradePlanner?.queueTimings() || {};
+        const now = Date.now();
+        let nextUpdate = false;
+        for (const { planetId, $queue } of queueCells) {
+          const records = queueKinds.map(kind => timings[kind + ':' + planetId]).filter(Boolean);
+          const next = records.filter(record => record.endAt > now).sort((a, b) => a.endAt - b.endAt)[0];
+          let text = t(records.some(record => record.endAt === null) ? 'STATS_OVERVIEW_QUEUE_QUIET' : 'STATS_OVERVIEW_UNKNOWN');
+          if (next) {
+            text = t(next.partial ? 'STATS_OVERVIEW_BATCH' : 'STATS_OVERVIEW_QUEUE_ACTIVE') + ' · ' +
+              window._time(Math.ceil((next.endAt - now) / 1000));
+            nextUpdate = true;
+          }
+          if ($queue.text() !== text) $queue.text(text);
+        }
+        if (nextUpdate) timer = setTimeout(updateQueues, 1000);
+      }
+      return { section: $section, updateQueues };
     }
 
     function productionRate (production, seconds, unit) {

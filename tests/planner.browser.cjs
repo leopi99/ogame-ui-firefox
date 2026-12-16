@@ -222,24 +222,28 @@ test('the sidebar compares production with a colony transport and respects the s
   assert.equal(await page.evaluate(() => window.reserveSaved.deuterium), 10000);
 });
 
-test('the Statistics menu renders empire totals and selectable planet figures', async t => {
+test('Statistics shows planet status and opens the corresponding queue, energy and resource views', async t => {
   const page = await localPage(t, `<!doctype html><meta name="ogame-player-id" content="123">
     <ul id="menuTable"></ul>
-    <div id="planetList"><span class="planet-koords">[1:2:3]</span></div>
+    <div id="planetList">
+      <a class="planetlink" href="?cp=2"><span class="planet-koords">[1:2:3]</span></a>
+      <a class="planetlink" href="?cp=3"><span class="planet-koords">[1:2:4]</span><span class="planet-name">Colonia</span></a>
+    </div>
     <div id="contentWrapper"><div id="pageContent"><div id="middle"></div></div></div>`);
   await page.evaluate(() => {
     const sample = (now, level) => ({ now, level, max: 500, prod: 0 });
     window.config = {
       language: 'it',
-      features: { stats: true },
+      features: { stats: true, nextbuilds: true },
       universe: { speed: 1 },
       tradeRate: [3, 2, 1],
       inprog: {},
       players: {},
       my: { planets: {
         '[1:2:3]': {
-          name: 'Terra', coords: [1, 2, 3], moon: '[1:2:3]L',
-          resources: { lastUpdate: Date.now(), metal: sample(120, 4), crystal: sample(80, 3), deuterium: sample(40, 2) }
+          name: 'Terra', href: '?cp=2', coords: [1, 2, 3], moon: '[1:2:3]L',
+          resources: { lastUpdate: Date.now(), energy: -18, metal: { ...sample(120, 4), max: 125 },
+            crystal: sample(80, 3), deuterium: sample(40, 2) }
         },
         '[1:2:3]L': {
           coords: [1, 2, 3], isMoon: true,
@@ -247,16 +251,34 @@ test('the Statistics menu renders empire totals and selectable planet figures', 
         }
       } }
     };
-    window._num = String;
-    window.uipp_images = { resources: { metal: '', crystal: '', deuterium: '' } };
+    window.gfNumberGetHumanReadable = String;
+    window._getCurrentPlanetCoordinates = () => [1, 2, 3];
+    window.uipp_images = { metal: '', crystal: '', deuterium: '', resources: { metal: '', crystal: '', deuterium: '' } };
+    document.documentElement.dataset.uippQueueTimings = JSON.stringify({
+      'building:2': { endAt: Date.now() + 180000 },
+      'shipyard:2': { endAt: Date.now() + 60000, partial: true },
+      'research:global': { endAt: Date.now() + 10000 }
+    });
   });
   await load(page, ['src/utils/i18n.js', 'src/utils/persistent-config.js', 'src/utils/on-menu-click.js',
     'src/utils/get-resources-worth.js', 'src/utils/formulas.js', 'src/utils/rentability-time.js',
-    'src/utils/formatter-time.js', 'src/utils/stats-model.js', 'src/tab-stats.js']);
+    'src/utils/formatter-time.js', 'src/utils/formatter-number.js', 'src/utils/stats-model.js', 'src/utils/upgrade-planner.js',
+    'src/upgrade-planner-view.js', 'src/tab-stats.js', 'style.css']);
   await page.evaluate(() => window._addTabStats());
   await page.locator('#menuTable .stats a').click();
   assert.deepEqual(await page.locator('.uipp-current-global-resources').allTextContents(), ['140', '80', '40']);
-  await page.locator('#uipp-stats-planets-tab').click();
+  const overview = page.locator('.uipp-planet-overview');
+  const terra = overview.getByRole('row', { name: /Terra/ });
+  assert.match(await terra.innerText(), /Lotto in corso[\s\S]*Energia insufficiente · -18[\s\S]*Deposito quasi pieno · Metallo · 96%/);
+  assert.doesNotMatch(await overview.getByRole('row', { name: /Colonia/ }).innerText(), /Coda in corso/);
+  await terra.getByRole('button', { name: /Lotto in corso/ }).click();
+  assert.equal(await page.locator('[data-uipp-production]').evaluate(panel => panel === document.activeElement), true);
+  await terra.getByRole('button', { name: /Energia insufficiente/ }).click();
+  assert.equal(await page.getByRole('button', { name: 'Energia', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByRole('combobox', { name: 'Pianeta', exact: true }).inputValue(), '0');
+  await page.getByRole('tab', { name: 'Panoramica' }).click();
+  await terra.getByRole('button', { name: /Deposito quasi pieno/ }).click();
+  assert.equal(await page.locator('#uipp-stats-resources-1-2-3').evaluate(row => row === document.activeElement), true);
   const metal = page.locator('.uipp-planet-stats button[data-resource=metal]');
   assert.equal(await metal.getAttribute('data-current'), '140');
   await metal.click();

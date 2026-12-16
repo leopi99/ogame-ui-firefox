@@ -77,6 +77,16 @@ left: -150%; width: 400%; font-size: 1.1em; padding-bottom: 1px;
 .uipp-stats-mine { position: relative; display: inline-block; color: var(--stats-muted); font-size: 11px; }
 .uipp-stats-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .uipp-stats-mobile-label { display: none; }
+.uipp-planet-overview .uipp-table tbody :is(th, td) { vertical-align: top; }
+.uipp-stats-dashboard .uipp-overview-action {
+  display: block; max-width: 100%; padding: 2px 0; border: 0; background: transparent;
+  color: var(--stats-accent); font: inherit; text-align: left; text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere;
+}
+.uipp-planet-overview [data-warning="true"] { font-weight: bold; color: #ffd28b; }
+.uipp-stats-dashboard :is(.uipp-production-status, .uipp-planet-stats tr):focus {
+  outline: 2px solid var(--stats-accent); outline-offset: -2px;
+}
 .uipp-stats-dashboard dl { margin: 0; }
 .uipp-stats-dashboard dl dt { color: var(--stats-muted); }
 .uipp-stats-dashboard dl dd { margin: 0; font-weight: bold; font-variant-numeric: tabular-nums; }
